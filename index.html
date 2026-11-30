@@ -40,7 +40,14 @@
   /* star "pop" when a card is starred */
   @keyframes starPop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
   .star-pop svg { animation: starPop .35s cubic-bezier(.34,1.56,.64,1); }
-  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg { animation: none; } }
+  /* Match game: a wrong pair shakes, a matched pair fades away (keeping its slot),
+     and the time penalty floats up from the timer */
+  @keyframes mshake { 0%,100% { transform: none; } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+  .mtile.shake { animation: mshake .38s ease; }
+  .mtile.gone { opacity: 0; transform: scale(.88); pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+  @keyframes mpen { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -18px); } }
+  .mpen { animation: mpen .9s ease-out forwards; }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen { animation: none; } }
 </style>
 </head>
 <body class="font-sans bg-[#f2f6f4] text-[#14231e] dark:bg-[#0d1512] dark:text-[#e6f0ec] min-h-screen transition-colors">
@@ -122,7 +129,7 @@ let folders = loadFolders(); // each folder: {id, name, created}
 let currentFolder = null;    // folder id being viewed (null = top level)
 // The chosen sort order is remembered too ('modified' or 'az')
 let sort = (() => { try { return localStorage.getItem('deckly:sort') || 'modified'; } catch (e) { return 'modified'; } })();
-let view = 'dashboard';     // 'dashboard' | 'editor' | 'study' | 'quiz' | 'listen' | 'notes'
+let view = 'dashboard';     // 'dashboard' | 'editor' | 'study' | 'quiz' | 'listen' | 'notes' | 'match'
 let editingId = null;       // deck being edited (null = new deck)
 let studyDeck = null;       // deck being studied
 let idx = 0;                // current card index
@@ -130,6 +137,82 @@ let idx = 0;                // current card index
 const $app = document.getElementById('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// Short message at the bottom of the screen (for messages that shouldn't block with alert())
+function notify(msg) {
+  let box = document.getElementById('toast');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'toast'; box.setAttribute('role', 'status');
+    box.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] max-w-[90vw] px-4 py-3 rounded-xl bg-[#14231e] text-white dark:bg-white dark:text-[#14231e] shadow-2xl text-sm font-medium transition-opacity duration-300 opacity-0 pointer-events-none';
+    document.body.appendChild(box);
+  }
+  box.textContent = msg; box.classList.remove('opacity-0');
+  clearTimeout(notify.t); notify.t = setTimeout(() => box.classList.add('opacity-0'), 4000);
+}
+
+/* ---------- Card images ----------
+   A card may carry ONE picture: card.image holds an image id, and the picture
+   itself lives in IndexedDB (database 'jimnote', store 'images'), NOT in
+   localStorage, because localStorage only holds about 5 MB. Uploaded images are
+   shrunk to at most 1200 px on the long side and saved as JPEG (usually
+   50-200 KB each). All images are loaded into the `images` map at start-up so
+   the rest of the app can read them instantly. */
+const images = new Map();                       // image id -> data URL
+const isImgId = s => typeof s === 'string' && /^[a-z0-9]{1,40}$/i.test(s);
+const isImgData = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s);
+const imgSrc = id => (id && images.get(id)) || '';
+const IDB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('jimnote', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('images');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const t = db.transaction('images', mode), out = fn(t.objectStore('images'));
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+  }));
+  return {
+    put: (k, v) => tx('readwrite', s => { s.put(v, k); }),
+    del: k => tx('readwrite', s => { s.delete(k); }),
+    all: () => tx('readonly', s => { const out = []; const c = s.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (cur) { out.push([cur.key, cur.value]); cur.continue(); } }; return out; })
+  };
+})();
+let idbWarned = false;
+const idbFail = () => { if (!idbWarned) { idbWarned = true; notify("This browser can't store images permanently (private browsing?). They will disappear when you close the page unless you Sync or Back up."); } };
+function saveImage(id, data) { images.set(id, data); IDB.put(id, data).catch(idbFail); }
+function usedImageIds() { const s = new Set(); decks.forEach(d => d.cards.forEach(c => { if (c.image) s.add(c.image); })); return s; }
+// Delete stored images no card uses any more (never while the editor is open,
+// since its unsaved rows may hold freshly uploaded images)
+function gcImages() {
+  if (view === 'editor') return;
+  const used = usedImageIds();
+  [...images.keys()].forEach(id => { if (!used.has(id)) { images.delete(id); IDB.del(id).catch(() => {}); } });
+}
+// Decode an image file: createImageBitmap first (fast), then a FileReader data URL for older browsers
+async function decodeImage(file) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(file); } catch (e) {} }
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(file); });
+  return new Promise((res, rej) => { const img = new Image(); img.onload = () => res(img); img.onerror = rej; img.src = url; });
+}
+// Shrink a picked/pasted/dropped image file and return it as a JPEG data URL
+async function compressImage(file) {
+  let src;
+  try { src = await decodeImage(file); }
+  catch (e) { throw new Error(/heic|heif/i.test(file.type + file.name) ? 'This browser can’t open HEIC photos. Use a JPG or PNG (on iPhone, take a screenshot of it or export it as JPG).' : 'That image couldn’t be opened. Try a JPG or PNG.'); }
+  const W = src.naturalWidth || src.width, H = src.naturalHeight || src.height;
+  if (!W || !H) throw new Error('That image couldn’t be opened. Try a JPG or PNG.');
+  const s = Math.min(1, 1200 / Math.max(W, H));
+  const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(src, 0, 0, w, h);
+  if (src.close) src.close();
+  const out = c.toDataURL('image/jpeg', 0.82);
+  if (!isImgData(out)) throw new Error('That image couldn’t be converted. Try a different file.');
+  return out;
+}
 
 /* Reusable styles */
 const btnPrimary = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand text-white font-medium hover:bg-teal-800 active:scale-[.98] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light';
@@ -142,7 +225,8 @@ const icon = {
   left: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
   right: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>',
   play: '<svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>',
-  shuffle: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>'
+  shuffle: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+  image: '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5L5 20"/></svg>'
 };
 
 /* ---------- GitHub gist sync ----------
@@ -171,14 +255,69 @@ function scheduleSync() {                       // called after every local save
 async function gh(path, opts = {}) {
   const res = await fetch('https://api.github.com' + path, { ...opts, headers: {
     Authorization: 'Bearer ' + getSync().token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } });
-  if (res.status === 401) throw new Error('GitHub rejected the token. Create a new classic token with the "gist" permission.');
-  if (res.status === 404) throw new Error('Gist not found. Check the gist ID, and that the token is from the same GitHub account.');
-  if (!res.ok) throw new Error('GitHub error ' + res.status);
+  if (!res.ok) {
+    const err = new Error(res.status === 401 ? 'GitHub rejected the token. Create a new classic token with the "gist" permission.'
+      : res.status === 404 ? 'Gist not found. Check the gist ID, and that the token is from the same GitHub account.'
+      : 'GitHub error ' + res.status);
+    err.status = res.status; throw err;
+  }
   return res.json();
 }
 
-// A card is {term, definition}, plus starred: true when the user starred it
-const cleanCard = c => c.starred === true ? { term: c.term, definition: c.definition, starred: true } : { term: c.term, definition: c.definition };
+/* Images sync through a SECOND private gist (one file per image, img_<id>.txt),
+   so the main data file stays small and normal syncs stay fast. Its id is saved
+   inside the main data file (imgGist), so other devices find it on their own.
+   Each device remembers which images it already uploaded (UPKEY) and downloads
+   only the images it is missing, one by one, from the gist's raw file links. */
+const UPKEY = 'deckly:imgup';
+const loadUp = gist => { try { const u = JSON.parse(localStorage.getItem(UPKEY)); if (u && u.gist === gist) return new Set(u.ids); } catch (e) {} return new Set(); };
+const saveUp = (gist, set) => { try { localStorage.setItem(UPKEY, JSON.stringify({ gist, ids: [...set] })); } catch (e) {} };
+
+async function pushImages(cfg) {
+  const done = loadUp(cfg.imgGist || null);
+  const todo = [...usedImageIds()].filter(id => !done.has(id) && images.has(id));
+  for (let i = 0; i < todo.length; i += 8) {             // 8 images per request keeps each upload small
+    const batch = todo.slice(i, i + 8);
+    setMsg(`Uploading images… ${i} of ${todo.length}`);
+    const body = JSON.stringify({ description: 'JimNote images', public: false,
+      files: Object.fromEntries(batch.map(id => ['img_' + id + '.txt', { content: images.get(id) }])) });
+    if (cfg.imgGist) {
+      try { await gh('/gists/' + cfg.imgGist, { method: 'PATCH', body }); }
+      catch (e) {
+        if (e.status !== 404) throw e;
+        cfg.imgGist = null; setSync(cfg); return pushImages(cfg);   // image gist is gone: start a new one
+      }
+    } else {
+      const g = await gh('/gists', { method: 'POST', body });
+      cfg.imgGist = g.id; if (g.owner && g.owner.login) cfg.owner = g.owner.login;
+    }
+    batch.forEach(id => done.add(id));
+    saveUp(cfg.imgGist, done); setSync(cfg);
+  }
+}
+
+async function pullImages(cfg) {
+  if (!cfg.imgGist || !cfg.owner || !/^[A-Za-z0-9-]+$/.test(cfg.owner)) return 0;
+  const missing = [...usedImageIds()].filter(id => !images.has(id));
+  const done = loadUp(cfg.imgGist);
+  let got = 0;
+  for (const id of missing) {
+    setMsg(`Downloading images… ${got} of ${missing.length}`);
+    try {
+      const res = await fetch(`https://gist.githubusercontent.com/${cfg.owner}/${cfg.imgGist}/raw/img_${id}.txt`, { cache: 'no-store' });
+      if (!res.ok) continue;                               // not uploaded yet: try again next sync
+      const t = (await res.text()).trim();
+      if (isImgData(t)) { saveImage(id, t); done.add(id); got++; }
+    } catch (e) {}
+  }
+  saveUp(cfg.imgGist, done);
+  return got;
+}
+
+// A card is {term, definition}, plus starred: true when the user starred it,
+// plus image: <image id> when it has a picture
+const cleanCard = c => ({ term: c.term, definition: c.definition,
+  ...(c.starred === true ? { starred: true } : {}), ...(isImgId(c.image) ? { image: c.image } : {}) });
 // Rebuild records from known fields only, so a bad file can't inject junk
 function cleanData(data) {
   const isCard = c => c && typeof c.term === 'string' && typeof c.definition === 'string';
@@ -205,22 +344,30 @@ async function syncNow() {
     let remoteText = null;
     if (cfg.gistId) {
       const g = await gh('/gists/' + cfg.gistId);
+      if (g.owner && g.owner.login) cfg.owner = g.owner.login;
       const f = g.files && g.files[SYNC_FILE];
       if (f) {
         remoteText = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
         const r = JSON.parse(remoteText), rc = cleanData(r), rt = r.tomb || {};
+        if (typeof r.imgGist === 'string' && /^[0-9a-f]+$/i.test(r.imgGist)) cfg.imgGist = r.imgGist;   // use the shared image gist
         ['d', 'f'].forEach(k => Object.entries(rt[k] || {}).forEach(([id, t]) => { tomb[k][id] = Math.max(tomb[k][id] || 0, +t || 0); }));
         decks = mergeList(decks, rc.decks, 'd'); folders = mergeList(folders, rc.folders, 'f');
         decks.forEach(d => { if (d.folderId && !folders.some(x => x.id === d.folderId)) d.folderId = null; });
         saveDecks(); saveFolders(); saveTomb();
       }
     }
-    const content = JSON.stringify({ app: 'JimNote', decks, folders, tomb });
+    await pushImages(cfg);                    // upload new images first, so the data file can name the image gist
+    const content = JSON.stringify({ app: 'JimNote', decks, folders, tomb, ...(cfg.imgGist ? { imgGist: cfg.imgGist } : {}) });
     if (content !== remoteText) {
+      setMsg('Syncing…');
       const body = JSON.stringify({ description: 'JimNote data', public: false, files: { [SYNC_FILE]: { content } } });
       if (cfg.gistId) await gh('/gists/' + cfg.gistId, { method: 'PATCH', body });
-      else cfg.gistId = (await gh('/gists', { method: 'POST', body })).id;   // first sync creates a private gist
+      else {                                  // first sync creates a private gist
+        const g = await gh('/gists', { method: 'POST', body });
+        cfg.gistId = g.id; if (g.owner && g.owner.login) cfg.owner = g.owner.login;
+      }
     }
+    await pullImages(cfg);                    // fetch images other devices added
     cfg.last = Date.now(); setSync(cfg);
     setMsg('Synced at ' + new Date(cfg.last).toLocaleTimeString());
     const gi = document.getElementById('sync-gist'); if (gi) gi.value = cfg.gistId;
@@ -263,7 +410,7 @@ function openSync() {
     const token = $('#sync-token').value.trim();
     if (!token) return setMsg('Paste your GitHub token first.');
     const gistId = $('#sync-gist').value.trim().split('/').pop();   // also accepts a full gist URL
-    setSync({ token, gistId, last: cfg.last });
+    setSync({ ...(getSync() || {}), token, gistId, last: cfg.last });   // keep the image-gist details
     cfg.token = token;
     syncNow();
   };
@@ -275,7 +422,7 @@ function openSync() {
 function render() {
   if (view !== 'study' && view !== 'listen') stopSpeech();
   if (view !== 'listen') stopListen();
-  ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes })[view]();
+  ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes, match: renderMatch })[view]();
   window.scrollTo(0, 0);
 }
 function go(v) { view = v; render(); }
@@ -402,7 +549,8 @@ const LBKEY = 'deckly:lastbackup';
 const lastBackup = () => { try { return +localStorage.getItem(LBKEY) || 0; } catch (e) { return 0; } };
 
 function backupAll() {
-  const data = { app: 'JimNote', version: 1, exported: Date.now(), decks, folders };
+  const imgs = Object.fromEntries([...usedImageIds()].filter(id => images.has(id)).map(id => [id, images.get(id)]));
+  const data = { app: 'JimNote', version: 1, exported: Date.now(), decks, folders, images: imgs };   // images travel inside the backup
   downloadTxt(`jimnote-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2), 'application/json');
   try { localStorage.setItem(LBKEY, String(Date.now())); } catch (e) {}
   render();
@@ -423,6 +571,7 @@ function restoreFrom(file) {
         .map(f => ({ id: String(f.id || uid()), name: f.name, created: +f.created || 0 }));
       const haveD = new Set(decks.map(d => d.id)), haveF = new Set(folders.map(f => f.id));
       const newD = inDecks.filter(d => !haveD.has(d.id)), newF = inFolders.filter(f => !haveF.has(f.id));
+      Object.entries(data.images || {}).forEach(([id, v]) => { if (isImgId(id) && isImgData(v) && !images.has(id)) saveImage(id, v); });
       decks = [...decks, ...newD]; folders = [...folders, ...newF];
       decks.forEach(d => { if (d.folderId && !folders.some(f => f.id === d.folderId)) d.folderId = null; });
       saveDecks(); saveFolders();
@@ -434,12 +583,14 @@ function restoreFrom(file) {
 }
 
 function deckCard(d) {
+  const ni = d.cards.filter(c => c.image).length;
   return `<article class="rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition">
     <h3 class="text-lg font-bold truncate">${esc(d.title)}</h3>
-    <p class="text-sm opacity-60 mt-1">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</p>
+    <p class="text-sm opacity-60 mt-1">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${ni ? ` · ${ni} image${ni === 1 ? '' : 's'}` : ''}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</p>
     <div class="mt-5 flex flex-wrap items-center gap-2">
       <button data-study="${d.id}" class="${btnPrimary} !py-2">${icon.play} Study</button>
       <button data-quiz="${d.id}" class="${btnGhost} !py-2">Quiz</button>
+      <button data-match="${d.id}" class="${btnGhost} !py-2">Match</button>
       <button data-notes="${d.id}" class="${btnGhost} !py-2">${icon.notes} Notes${d.notes && d.notes.length ? ` <span class="text-xs opacity-60">(${d.notes.length})</span>` : ''}</button>
       <button data-edit="${d.id}" aria-label="Edit deck" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
       <button data-del="${d.id}" aria-label="Delete deck" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition ml-auto">${icon.trash}</button>
@@ -463,6 +614,7 @@ function folderCard(f) {
 function renderDashboard() {
   const folder = folders.find(f => f.id === currentFolder);
   if (currentFolder && !folder) currentFolder = null;
+  gcImages();   // clear out images from deleted cards or cancelled edits
   const deckList = sortItems(decks.filter(d => (d.folderId || null) === currentFolder), 'title', 'modified');
   const folderList = currentFolder ? [] : sortItems(folders.map(f => ({ ...f, mod: folderModified(f) })), 'name', 'mod');
   const empty = !deckList.length && !folderList.length;
@@ -541,6 +693,7 @@ function renderDashboard() {
   });
   q('[data-quiz]').forEach(b => b.onclick = () => startQuiz(decks.find(d => d.id === b.dataset.quiz)));
   q('[data-notes]').forEach(b => b.onclick = () => startNotes(decks.find(d => d.id === b.dataset.notes)));
+  q('[data-match]').forEach(b => b.onclick = () => startMatch(decks.find(d => d.id === b.dataset.match)));
   q('[data-mixquiz]').forEach(b => b.onclick = () => startMixPick(currentFolder));
   q('[data-listen]').forEach(b => b.onclick = () => startListen(currentFolder));
   const rf = document.getElementById('restorefile');
@@ -649,13 +802,31 @@ function openImport(onDone) {
 }
 
 /* ---------- Deck editor ---------- */
-function rowHTML(t = '', df = '', starred = false) {
-  return `<div ${starred ? 'data-star="1" ' : ''}class="row grid grid-cols-[1fr_auto] gap-2 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10">
+// The image slot of an editor row: an "add image" button, or a thumbnail with a remove (×) badge
+function imgCellHTML(id) {
+  if (!id) return `<button type="button" class="pick p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition" aria-label="Add image" title="Add image (you can also paste or drop one onto the row)">${icon.image}</button>`;
+  const src = imgSrc(id);
+  return `<div class="relative w-11 h-11">
+    <button type="button" class="pick w-11 h-11 rounded-lg overflow-hidden border border-black/15 dark:border-white/15 bg-black/5 dark:bg-white/5 flex items-center justify-center" aria-label="Change image" title="Change image">${src ? `<img src="${src}" alt="" draggable="false" class="w-full h-full object-cover">` : icon.image}</button>
+    <button type="button" class="unimg absolute -top-2 -right-2 w-5 h-5 rounded-full bg-black/75 text-white text-sm leading-none flex items-center justify-center hover:bg-red-600 transition" aria-label="Remove image" title="Remove image">&times;</button>
+  </div>`;
+}
+// Larger preview shown under a row that has an image
+function imgPrevHTML(id) {
+  if (!id) return '';
+  const src = imgSrc(id);
+  return src ? `<img src="${src}" alt="Card image" draggable="false" class="max-h-48 max-w-full rounded-lg object-contain border border-black/10 dark:border-white/10">`
+    : `<p class="text-sm opacity-60">This image hasn’t synced to this device yet.</p>`;
+}
+function rowHTML(t = '', df = '', starred = false, img = '') {
+  return `<div ${starred ? 'data-star="1" ' : ''}data-img="${esc(img || '')}" class="row grid grid-cols-[1fr_auto_auto] gap-2 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10">
     <div class="grid sm:grid-cols-2 gap-2">
       <input class="${input} term" placeholder="Term" value="${esc(t)}">
       <input class="${input} def" placeholder="Definition" value="${esc(df)}">
     </div>
+    <div class="imgcell self-center">${imgCellHTML(img)}</div>
     <button type="button" class="rm p-2 self-center rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition" aria-label="Remove row">${icon.trash}</button>
+    <div class="imgprev col-span-3 empty:hidden">${imgPrevHTML(img)}</div>
   </div>`;
 }
 
@@ -674,6 +845,8 @@ function renderEditor() {
       <option value="">No folder</option>
       ${folders.map(f => `<option value="${f.id}" ${(deck ? deck.folderId : currentFolder) === f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
     </select>
+    <p class="text-sm opacity-60 mb-3">To add a picture to a card, click ${icon.image.replace('w-5 h-5', 'w-4 h-4 inline -mt-0.5')} on its row, or paste or drop an image onto the row.</p>
+    <input type="file" id="imgfile" accept="image/*" class="hidden">
     <div id="rows" class="space-y-3"></div>
     <div class="grid grid-cols-2 gap-3 mt-4">
       <button id="add" type="button" class="${btnGhost} justify-center">${icon.plus} Add card</button>
@@ -685,13 +858,48 @@ function renderEditor() {
     </div>`;
 
   const rows = document.getElementById('rows');
-  const addRow = (t, d, st) => rows.insertAdjacentHTML('beforeend', rowHTML(t, d, st));
-  cards.forEach(c => addRow(c.term, c.definition, c.starred));
+  const addRow = (t, d, st, img) => rows.insertAdjacentHTML('beforeend', rowHTML(t, d, st, img));
+  cards.forEach(c => addRow(c.term, c.definition, c.starred, c.image));
 
-  // Event delegation: one listener handles every row's remove button
+  // Images: shrink the file, store it, and remember its id on the row (saved with the deck)
+  const imgFile = document.getElementById('imgfile');
+  let imgRow = null;
+  const paintRowImg = row => {
+    row.querySelector('.imgcell').innerHTML = imgCellHTML(row.dataset.img);
+    row.querySelector('.imgprev').innerHTML = imgPrevHTML(row.dataset.img);
+  };
+  const attach = async (row, file) => {
+    if (!row || !file) return;
+    row.querySelector('.imgcell').innerHTML = '<span class="text-xs opacity-60 px-1">Loading…</span>';
+    let error = '';
+    // (some systems give HEIC and other photos an empty file type, so only reject clear non-images)
+    if (file.type && !/^image\//.test(file.type)) error = 'That file isn’t an image.';
+    else {
+      try { const data = await compressImage(file), id = uid(); saveImage(id, data); row.dataset.img = id; }
+      catch (err) { error = err.message; }
+    }
+    paintRowImg(row);
+    if (error) row.querySelector('.imgprev').insertAdjacentHTML('afterbegin', `<p class="text-sm text-red-600 dark:text-red-400">${esc(error)}</p>`);
+  };
+  imgFile.onchange = () => { const f = imgFile.files[0]; imgFile.value = ''; attach(imgRow, f); };
+  rows.addEventListener('paste', e => {
+    const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type));
+    if (f) { e.preventDefault(); attach(e.target.closest('.row'), f); }
+  });
+  rows.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  rows.addEventListener('drop', e => {
+    const f = e.dataTransfer && [...e.dataTransfer.files].find(x => /^image\//.test(x.type));
+    if (f) { e.preventDefault(); attach(e.target.closest('.row'), f); }
+  });
+
+  // Event delegation: one listener handles every row's buttons
   rows.onclick = e => {
     const rm = e.target.closest('.rm');
-    if (rm) rm.closest('.row').remove();
+    if (rm) return rm.closest('.row').remove();
+    const pick = e.target.closest('.pick');
+    if (pick) { imgRow = pick.closest('.row'); return imgFile.click(); }
+    const un = e.target.closest('.unimg');
+    if (un) { const row = un.closest('.row'); row.dataset.img = ''; paintRowImg(row); }
   };
   document.getElementById('add').onclick = () => {
     addRow();
@@ -712,7 +920,8 @@ function renderEditor() {
     const newCards = [...rows.querySelectorAll('.row')].map(r => cleanCard({
       term: r.querySelector('.term').value.trim(),
       definition: r.querySelector('.def').value.trim(),
-      starred: r.dataset.star === '1'          // keep stars on cards that were already starred
+      starred: r.dataset.star === '1',         // keep stars on cards that were already starred
+      image: r.dataset.img || undefined
     })).filter(c => c.term && c.definition);
 
     if (!title) return alert('Please give your deck a title.');
@@ -1479,15 +1688,21 @@ function setStar(c, on) {
 let autoStar = (() => { try { return localStorage.getItem('deckly:autostar') === '1'; } catch (e) { return false; } })();
 
 /* ---------- Study mode ---------- */
+// Whether card pictures are shown while studying (remembered)
+let studyImg = (() => { try { return localStorage.getItem('deckly:studyimg') !== '0'; } catch (e) { return true; } })();
 function renderStudy() {
   const total = studyDeck.cards.length;
+  const hasImg = studyDeck.cards.some(c => c.image);
+  const cimg = `<img data-cimg alt="Card image" draggable="false" class="hidden shrink min-h-0 max-w-full max-h-[55%] object-contain rounded-xl mb-3 pointer-events-none">`;
   $app.innerHTML = `
     <div class="max-w-2xl mx-auto">
       <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
         <button id="back" class="${btnGhost} !py-2">${icon.left} Decks</button>
-        <div class="flex gap-2">
+        <div class="flex gap-2 flex-wrap">
+          ${hasImg ? `<button id="imgtoggle" aria-pressed="${studyImg}" class="${btnGhost} !py-2"></button>` : ''}
           <button id="shuffle" class="${btnGhost} !py-2">${icon.shuffle} Shuffle</button>
           <button id="quiz" class="${btnGhost} !py-2">Quiz</button>
+          <button id="match" class="${btnGhost} !py-2">Match</button>
           ${studyDeck.starredOf || studyDeck.mixIds ? '' : `<button id="notes" class="${btnGhost} !py-2">${icon.notes} Notes</button>`}
         </div>
       </div>
@@ -1502,15 +1717,15 @@ function renderStudy() {
 
       <div id="slide">
         <div class="scene">
-          <div id="card" role="button" tabindex="0" aria-label="Flip card" class="card relative h-72 sm:h-80 cursor-pointer select-none">
+          <div id="card" role="button" tabindex="0" aria-label="Flip card" class="card relative ${hasImg ? 'h-96 sm:h-[28rem]' : 'h-72 sm:h-80'} cursor-pointer select-none">
             <div class="face absolute inset-0 rounded-3xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 shadow-lg flex flex-col items-center justify-center p-8 text-center">
               <button data-cardstar="front" aria-pressed="false"></button>
-              <span id="front-label" class="text-sm opacity-50 mb-3"></span>
+              <span id="front-label" class="text-sm opacity-50 mb-3"></span>${cimg}
               <p id="front" class="text-2xl sm:text-3xl font-bold break-words max-w-full overflow-auto"></p>
             </div>
             <div class="face back absolute inset-0 rounded-3xl bg-brand text-white shadow-lg flex flex-col items-center justify-center p-8 text-center">
               <button data-cardstar="back" aria-pressed="false"></button>
-              <span id="back-label" class="text-sm opacity-70 mb-3"></span>
+              <span id="back-label" class="text-sm opacity-70 mb-3"></span>${cimg}
               <p id="back-text" class="text-xl sm:text-2xl font-medium break-words max-w-full overflow-auto"></p>
             </div>
           </div>
@@ -1539,7 +1754,23 @@ function renderStudy() {
 
   const $ = id => document.getElementById(id);
   const card = $('card'), slide = $('slide');
+  const paintImg = () => {                     // the picture appears on both faces while images are on
+    const c = studyDeck.cards[idx], src = studyImg && c.image ? imgSrc(c.image) : '';
+    card.querySelectorAll('[data-cimg]').forEach(im => { im.classList.toggle('hidden', !src); if (src) im.src = src; else im.removeAttribute('src'); });
+    const t = $('imgtoggle');
+    if (t) {
+      t.innerHTML = icon.image + (studyImg ? ' Hide images' : ' Show images');
+      t.setAttribute('aria-pressed', String(studyImg));
+      t.title = c.image ? (imgSrc(c.image) ? 'This card has an image' : "This card's image hasn't synced to this device yet") : 'This card has no image';
+    }
+  };
+  if ($('imgtoggle')) $('imgtoggle').onclick = () => {
+    studyImg = !studyImg;
+    try { localStorage.setItem('deckly:studyimg', studyImg ? '1' : '0'); } catch (e) {}
+    paintImg();
+  };
   const show = dir => {
+    resetStarRun();                             // easter egg: a new card breaks a star-click run
     const c = studyDeck.cards[idx];
     // Reset the flip instantly (no animation) so the next answer never flashes mid-turn
     card.style.transition = 'none'; card.classList.remove('flipped'); void card.offsetWidth; card.style.transition = '';
@@ -1548,7 +1779,7 @@ function renderStudy() {
     $('front-label').textContent = sideName(first);
     $('back-label').textContent = sideName(first === 'term' ? 'def' : 'term');
     $('count').textContent = `Card ${idx + 1} of ${total}` + (studyDeck.starredOf ? ` · from ${(ownerOf(c) || {}).title || 'a deleted deck'}` : '');
-    paintStar();
+    paintStar(); paintImg();
     $('bar').style.width = ((idx + 1) / total * 100) + '%';
     ['prev', 'next'].forEach(id => {
       const off = id === 'prev' ? idx === 0 : idx === total - 1;
@@ -1563,6 +1794,7 @@ function renderStudy() {
   const move = n => { const j = idx + n; if (j >= 0 && j < total) { idx = j; show(n); } };
 
   card.onclick = () => {
+    resetStarRun();                             // easter egg: flipping breaks a star-click run
     const flipped = card.classList.toggle('flipped');
     paintStar();
     if (autoplay) { const c = studyDeck.cards[idx]; speak(flipped ? backOf(c) : frontOf(c)); }   // read the side now showing
@@ -1572,6 +1804,7 @@ function renderStudy() {
   $('back').onclick = () => go('dashboard');
   $('keys').onclick = openShortcuts;
   $('quiz').onclick = () => startQuiz(studyDeck);
+  $('match').onclick = () => startMatch(studyDeck);
   if ($('notes')) $('notes').onclick = () => startNotes(decks.find(d => d.id === studyDeck.id));
   // Star: hollow = not starred, filled = starred. Starred-cards view keeps an unstarred card until you leave.
   // Each face has its own star (top-right), so the star turns over with the card
@@ -1591,7 +1824,11 @@ function renderStudy() {
       b.tabIndex = (back === card.classList.contains('flipped')) ? 0 : -1;   // only the visible star is focusable
     });
   }
-  const toggleStar = () => { const c = studyDeck.cards[idx]; setStar(c, !c.starred); paintStar(true); };
+  const toggleStar = () => {
+    const c = studyDeck.cards[idx]; setStar(c, !c.starred); paintStar(true);
+    const shown = starBtns.find(b => (b.dataset.cardstar === 'back') === card.classList.contains('flipped'));
+    countStar(c, shown.getBoundingClientRect());   // easter egg: 10 in a row
+  };
   starBtns.forEach(b => {
     b.onclick = e => { e.stopPropagation(); toggleStar(); };      // don't flip the card
     b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') e.stopPropagation(); };
@@ -1866,8 +2103,9 @@ function renderQuiz() {
     const green = 'border-emerald-500 bg-emerald-500/15';
     /* Study aids for this question (tips + cross-outs). Kept per question and reset
        automatically whenever the question list or the question number changes. */
-    if (!q.aid || q.aid.qs !== q.qs || q.aid.i !== q.i) q.aid = { qs: q.qs, i: q.i, tipped: [], crossed: [] };
+    if (!q.aid || q.aid.qs !== q.qs || q.aid.i !== q.i) q.aid = { qs: q.qs, i: q.i, tipped: [], crossed: [], img: false };
     const aid = q.aid;
+    const qImg = cur.card && cur.card.image;        // the card's picture, hidden until asked for (it may give the answer away)
     const optBase = 'flex-1 min-w-0 text-left px-4 py-3.5 rounded-xl border-2 transition break-words ';
     const optState = k => {
       const tried = q.tried.includes(k), tipped = aid.tipped.includes(k), crossed = aid.crossed.includes(k);
@@ -1924,6 +2162,10 @@ function renderQuiz() {
           </div>
         </div>
         <p class="text-2xl font-bold break-words">${esc(cur.prompt)}</p>
+        ${qImg ? `<button id="qimg" aria-pressed="${aid.img}" aria-controls="qimgbox" class="${btnGhost} !py-1.5 !px-3 text-sm mt-4">${icon.image} <span>${aid.img ? 'Hide image' : 'Show image'}</span></button>
+        <div id="qimgbox" class="${aid.img ? '' : 'hidden'} mt-4">${imgSrc(qImg)
+          ? `<img src="${imgSrc(qImg)}" alt="Card image" draggable="false" class="max-h-80 max-w-full mx-auto rounded-xl object-contain">`
+          : `<p class="text-sm opacity-60">This image hasn't synced to this device yet. Sync, then try again.</p>`}</div>` : ''}
       </div>
       <div class="space-y-3">${cur.options.map(opt).join('')}</div>
       ${tipBtn ? `<div class="flex flex-wrap items-center gap-2 mt-4">${tipBtn}</div>` : ''}
@@ -1978,6 +2220,13 @@ function renderQuiz() {
       aid.tipped.push(pool[Math.floor(Math.random() * pool.length)]);
       repaint();
     };
+    const qi = document.getElementById('qimg');                         // Show / hide the card's picture (in place)
+    if (qi) qi.onclick = () => {
+      aid.img = !aid.img;
+      document.getElementById('qimgbox').classList.toggle('hidden', !aid.img);
+      qi.setAttribute('aria-pressed', String(aid.img));
+      qi.querySelector('span').textContent = aid.img ? 'Hide image' : 'Show image';
+    };
     const rd = document.getElementById('listen');                       // read the question only, never the choices
     if (rd) rd.onclick = () => { if (speaking) return stopSpeech(); speak(cur.prompt); };
     const rv = document.getElementById('reveal');
@@ -2017,7 +2266,7 @@ function renderQuiz() {
       b.title = c.starred ? 'Starred (click to unstar)' : 'Star this card';
     };
     paint();
-    b.onclick = () => { setStar(c, !c.starred); paint(); };
+    b.onclick = () => { setStar(c, !c.starred); paint(); countStar(c, b.getBoundingClientRect()); };
   });
   const again = list => Object.assign(quiz, { stage: 'q', qs: list, i: 0, score: 0, tried: [], done: false, wrong: [], timed: false });
   const r = document.getElementById('retry');
@@ -2029,12 +2278,258 @@ function renderQuiz() {
   finish();
 }
 
+/* ---------- Match game ----------
+   Up to 6 cards are picked at random and split into 12 tiles (6 terms, 6
+   definitions) in a shuffled grid. Click a tile, then its partner: a right pair
+   fades away, a wrong pair shakes and adds a 5-second penalty. The timer at the
+   top counts up and stops when the last pair is matched. The best time for each
+   deck is remembered on this device. */
+const MATCH_PAIRS = 6, MATCH_PENALTY = 5000, MBKEY = 'deckly:matchbest';
+let match = null;
+const matchBest = () => { try { return JSON.parse(localStorage.getItem(MBKEY)) || {}; } catch (e) { return {}; } };
+const fmtSec = ms => (ms / 1000).toFixed(1);
+// Only cards whose term AND definition are unique in the deck, so two tiles never look the same
+function matchCards(deck) {
+  const nt = new Map(), nd = new Map();
+  deck.cards.forEach(c => { nt.set(c.term, (nt.get(c.term) || 0) + 1); nd.set(c.definition, (nd.get(c.definition) || 0) + 1); });
+  return deck.cards.filter(c => nt.get(c.term) === 1 && nd.get(c.definition) === 1);
+}
+function startMatch(deck) {
+  if (!deck || matchCards(deck).length < 2) return alert('Match needs at least 2 cards with different terms and definitions.');
+  match = { deck, stage: 'ready' };
+  go('match');
+}
+function playMatch() {
+  const m = match;
+  m.deck = freshDeck(m.deck);
+  const cards = shuffleArr(matchCards(m.deck)).slice(0, MATCH_PAIRS);
+  m.tiles = shuffleArr(cards.flatMap((c, i) => [{ pair: i, side: 'term', text: c.term }, { pair: i, side: 'def', text: c.definition }]));
+  Object.assign(m, { stage: 'play', sel: null, left: cards.length, penalty: 0, time: 0, startedAt: performance.now() });
+  render();
+  clearInterval(m.timerId);
+  m.timerId = setInterval(() => {
+    if (view !== 'match' || match !== m || m.stage !== 'play') return clearInterval(m.timerId);
+    const el = document.getElementById('mtimer');
+    if (el) el.textContent = fmtSec(performance.now() - m.startedAt + m.penalty);
+  }, 100);
+}
+
+function renderMatch() {
+  const m = match;
+  if (!m) return go('dashboard');
+  const best = matchBest()[m.deck.id];
+  const back = `<button data-mback class="${btnGhost} !py-2">${icon.left} Decks</button>`;
+  const bindBack = () => $app.querySelectorAll('[data-mback]').forEach(b => b.onclick = () => { clearInterval(m.timerId); go('dashboard'); });
+
+  if (m.stage === 'ready') {
+    const n = Math.min(MATCH_PAIRS, matchCards(freshDeck(m.deck)).length);
+    $app.innerHTML = `<div class="max-w-2xl mx-auto">
+      <div class="mb-4">${back}</div>
+      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8 sm:p-10">
+        <h1 class="text-3xl font-bold tracking-tight break-words">Match: ${esc(m.deck.title)}</h1>
+        <p class="opacity-70 mt-3">Match each term with its definition as fast as you can. Click a tile, then its partner.
+          A wrong pair adds ${MATCH_PENALTY / 1000} seconds to your time.</p>
+        <p class="text-sm opacity-60 mt-3">${n} pairs · ${best ? 'Best time ' + fmtSec(best) + ' s' : 'No best time yet'}</p>
+        <button id="mstart" class="${btnPrimary} mt-6 !px-8 !py-3 text-lg">Start game</button>
+      </div></div>`;
+    document.getElementById('mstart').onclick = playMatch;
+    document.getElementById('mstart').focus();
+    return bindBack();
+  }
+
+  if (m.stage === 'done') {
+    $app.innerHTML = `<div class="max-w-2xl mx-auto">
+      <div class="mb-4">${back}</div>
+      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8 sm:p-10">
+        <p class="opacity-60">All matched!</p>
+        <p class="text-6xl font-bold my-2 text-brand dark:text-brand-light tabular-nums">${fmtSec(m.time)}<span class="text-3xl"> s</span></p>
+        ${m.perfect ? '<p class="text-lg font-bold text-amber-500">Perfect game! No mistakes, under 10 seconds.</p>' : ''}
+        <p class="text-lg font-medium">${m.newBest ? 'New best time!' : 'Best time: ' + fmtSec(best) + ' s'}</p>
+        ${m.penalty ? `<p class="text-sm opacity-60 mt-1">Includes ${fmtSec(m.penalty)} s of penalties for wrong pairs.</p>` : ''}
+        <div class="flex flex-wrap justify-center gap-3 mt-6">
+          <button id="magain" class="${btnPrimary}">Play again</button>
+          <button id="mstudy" class="${btnGhost}">Study deck</button>
+        </div>
+      </div></div>`;
+    document.getElementById('magain').onclick = playMatch;
+    document.getElementById('mstudy').onclick = () => {
+      studyDeck = freshDeck(m.deck);
+      if (!studyDeck.cards.length) return go('dashboard');
+      idx = 0; go('study');
+    };
+    document.getElementById('magain').focus();
+    return bindBack();
+  }
+
+  // Playing
+  const size = t => t.length <= 30 ? 'text-lg sm:text-2xl' : t.length <= 90 ? 'text-base sm:text-xl' : 'text-sm sm:text-lg';
+  $app.innerHTML = `<div class="max-w-4xl mx-auto pb-24">
+    <div class="sticky top-16 z-[5] -mx-4 px-4 py-3 mb-4 grid grid-cols-3 items-center bg-[#f2f6f4]/90 dark:bg-[#0d1512]/90 backdrop-blur">
+      <div>${back}</div>
+      <div class="relative text-center">
+        <span id="mtimer" class="text-2xl font-bold tabular-nums" aria-label="Seconds elapsed">${fmtSec(performance.now() - m.startedAt + m.penalty)}</span>
+        <span id="mpen-slot"></span>
+      </div>
+      <div></div>
+    </div>
+    <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4">
+      ${m.tiles.map((t, k) => `<button data-tile="${k}"><span class="line-clamp-5 break-words">${esc(t.text)}</span></button>`).join('')}
+    </div>
+    <div id="mfull" role="status" aria-live="polite" class="fixed inset-x-0 bottom-0 z-20 px-4 py-4 bg-white/95 dark:bg-[#16211d]/95 backdrop-blur border-t border-black/10 dark:border-white/10 shadow-[0_-8px_24px_-12px_rgb(0_0_0/.25)] transition-all duration-200 translate-y-full opacity-0 pointer-events-none">
+      <p id="mfull-t" class="max-w-4xl mx-auto text-center text-base sm:text-lg break-words"></p>
+    </div>
+  </div>`;
+  const el = k => $app.querySelector(`[data-tile="${k}"]`);
+  /* Full-text bar: hovering (or keyboard-focusing) a tile whose text is cut off
+     shows the whole text in a bar at the bottom of the screen */
+  const full = document.getElementById('mfull'), fullT = document.getElementById('mfull-t');
+  const hideFull = () => full.classList.add('translate-y-full', 'opacity-0');
+  const showFull = b => {
+    const sp = b.querySelector('span'), t = m.tiles[+b.dataset.tile];
+    if (t.gone || sp.scrollHeight <= sp.clientHeight + 1) return hideFull();   // text fits: nothing to show
+    fullT.textContent = t.text;
+    full.classList.remove('translate-y-full', 'opacity-0');
+  };
+  $app.querySelectorAll('[data-tile]').forEach(b => {
+    b.addEventListener('mouseenter', () => showFull(b)); b.addEventListener('mouseleave', hideFull);
+    b.addEventListener('focus', () => showFull(b)); b.addEventListener('blur', hideFull);
+  });
+  const paint = k => {
+    const t = m.tiles[k], b = el(k);
+    let state = 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] hover:border-brand/60 dark:hover:border-brand-light/60 hover:-translate-y-0.5';
+    if (t.state === 'right') state = 'border-emerald-500 bg-emerald-500/15';
+    else if (t.state === 'wrong') state = 'border-red-500 bg-red-500/10';
+    else if (m.sel === k) state = 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10 ring-2 ring-brand/30 dark:ring-brand-light/30';
+    b.className = 'mtile h-32 sm:h-44 lg:h-52 rounded-2xl border-2 shadow-sm p-3 sm:p-5 flex items-center justify-center text-center leading-snug transition duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light '
+      + size(t.text) + ' ' + state + (t.state === 'wrong' ? ' shake' : '') + (t.gone ? ' gone' : '');
+    b.setAttribute('aria-pressed', String(m.sel === k));
+    if (t.gone) { b.disabled = true; b.setAttribute('aria-hidden', 'true'); }
+  };
+  m.tiles.forEach((t, k) => paint(k));
+
+  const showPenalty = () => {
+    const slot = document.getElementById('mpen-slot');
+    if (slot) slot.innerHTML = `<span class="mpen absolute left-1/2 top-full text-sm font-bold text-red-600 dark:text-red-400 pointer-events-none">+${fmtSec(MATCH_PENALTY)} s</span>`;
+  };
+  const finish = () => {
+    m.time = performance.now() - m.startedAt + m.penalty;
+    clearInterval(m.timerId);
+    const all = matchBest(), prev = all[m.deck.id];
+    m.newBest = !prev || m.time < prev;
+    m.perfect = m.penalty === 0 && m.time < 10000;   // easter egg: no mistakes, under 10 s
+    if (m.newBest) { all[m.deck.id] = Math.round(m.time); try { localStorage.setItem(MBKEY, JSON.stringify(all)); } catch (e) {} }
+    const tEl = document.getElementById('mtimer'); if (tEl) tEl.textContent = fmtSec(m.time);   // freeze the clock
+    m.stage = 'finishing';
+    setTimeout(() => { if (match === m && view === 'match') { m.stage = 'done'; render(); if (m.perfect) cardConfetti(); } }, 500);
+  };
+  $app.querySelectorAll('[data-tile]').forEach(b => b.onclick = () => {
+    if (m.stage !== 'play') return;
+    const k = +b.dataset.tile, t = m.tiles[k];
+    if (t.gone || t.state === 'right') return;
+    if (t.state === 'wrong') t.state = null;
+    if (m.sel === null) { m.sel = k; return paint(k); }
+    if (m.sel === k) { m.sel = null; return paint(k); }               // click again to deselect
+    const a = m.sel, ta = m.tiles[a];
+    m.sel = null;
+    if (ta.pair === t.pair && ta.side !== t.side) {                   // right pair: flash green, then fade out
+      ta.state = t.state = 'right'; paint(a); paint(k);
+      setTimeout(() => { ta.gone = t.gone = true; if (el(a)) { paint(a); paint(k); hideFull(); } }, 220);
+      if (--m.left === 0) finish();
+    } else {                                                          // wrong pair: shake, red, time penalty
+      ta.state = t.state = 'wrong'; paint(a); paint(k);
+      m.penalty += MATCH_PENALTY; showPenalty();
+      const te = document.getElementById('mtimer'); if (te) te.textContent = fmtSec(performance.now() - m.startedAt + m.penalty);
+      setTimeout(() => { [a, k].forEach(i => { if (m.tiles[i].state === 'wrong') { m.tiles[i].state = null; if (el(i)) paint(i); } }); }, 600);
+    }
+  });
+  bindBack();
+}
+
+/* ---------- Easter eggs ----------
+   1. Star the same card 10 times in a row, quickly (study mode or quiz
+      results): the star bursts into a shower of mini stars.
+   2. Konami code (↑ ↑ ↓ ↓ ← → ← → B A) on the deck list: every deck and folder
+      card does a 3D flip, in a wave across the grid.
+   3. Perfect Match game (no wrong pairs, under 10 seconds): confetti made of
+      tiny flashcards falls from the top of the screen.
+   All effects are temporary elements on top of the page, removed when done. */
+const STAR_PATH = 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z';
+// The 10 clicks must be quick and unbroken: a pause longer than STAR_GAP,
+// flipping the card, or moving to another card starts the count again.
+const STAR_GAP = 600;   // max milliseconds between two clicks
+let starRun = { key: null, n: 0, at: 0 };
+const resetStarRun = () => { starRun = { key: null, n: 0, at: 0 }; };
+function countStar(c, rect) {                 // call on every star click, with where the star is
+  const k = JSON.stringify([c.term, c.definition]), now = performance.now();
+  const keepGoing = starRun.key === k && now - starRun.at <= STAR_GAP;
+  starRun = { key: k, n: keepGoing ? starRun.n + 1 : 1, at: now };
+  if (starRun.n >= 10) { resetStarRun(); starBurst(rect); }
+}
+function starBurst(r) {
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let i = 0; i < 30; i++) {
+    const s = document.createElement('span'), size = 8 + Math.random() * 12;
+    s.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:${size}px;height:${size}px;color:${Math.random() < .75 ? '#f59e0b' : '#fcd34d'};pointer-events:none;z-index:80`;
+    s.innerHTML = `<svg viewBox="0 0 24 24" width="100%" height="100%" fill="currentColor"><path d="${STAR_PATH}"/></svg>`;
+    document.body.appendChild(s);
+    const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 110;
+    const dx = Math.cos(a) * d, dy = Math.sin(a) * d - 30, spin = (Math.random() - .5) * 540;
+    s.animate([
+      { transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(${spin / 2}deg)`, opacity: 1, offset: .45 },
+      { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 140}px)) scale(.7) rotate(${spin}deg)`, opacity: 0 }
+    ], { duration: 1100 + Math.random() * 600, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => s.remove();
+  }
+}
+
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let konamiAt = 0;
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  konamiAt = k === KONAMI[konamiAt] ? konamiAt + 1 : k === 'ArrowUp' ? (konamiAt === 2 ? 2 : 1) : 0;
+  if (konamiAt === KONAMI.length) { konamiAt = 0; if (view === 'dashboard') flipWave(); }
+});
+function flipWave() {
+  const els = [...$app.querySelectorAll('article, [data-open]')];
+  if (!els.length) return;
+  // One card at a time, in reading order. Each card starts when the one before
+  // it is half turned; with this curve that's 42.38% of the spin's time.
+  const FLIP_MS = 1400, HALF = 0.4238, EASE = 'cubic-bezier(.45,0,.4,1.12)';
+  els.forEach((el, i) => {
+    el.animate([
+      { transform: 'perspective(1200px) rotateY(0deg) translateY(0) scale(1)' },
+      { transform: 'perspective(1200px) rotateY(180deg) translateY(-6px) scale(1.035)', offset: .5 },
+      { transform: 'perspective(1200px) rotateY(360deg) translateY(0) scale(1)' }
+    ], { duration: FLIP_MS, delay: i * FLIP_MS * HALF, easing: EASE });
+  });
+}
+
+function cardConfetti() {
+  const colors = ['#0f766e', '#2dd4bf', '#f59e0b', '#10b981', '#f472b6', '#a78bfa'];
+  for (let i = 0; i < 70; i++) {
+    const el = document.createElement('div'), w = 16 + Math.random() * 12, c = colors[i % colors.length];
+    // a tiny flashcard: white card, coloured top edge, a grey "text" line
+    el.style.cssText = `position:fixed;top:-40px;left:${Math.random() * 100}vw;width:${w}px;height:${w * .68}px;border-radius:3px;` +
+      `background:#fff linear-gradient(#cbd5e1,#cbd5e1) 50% 45%/62% 2px no-repeat;border:1.5px solid ${c};border-top-width:4px;` +
+      `box-shadow:0 2px 5px rgb(0 0 0/.18);pointer-events:none;z-index:80`;
+    document.body.appendChild(el);
+    const drift = (Math.random() - .5) * 240, rot = (Math.random() - .5) * 720, flip = 180 + Math.random() * 540;
+    el.animate([
+      { transform: 'translate(0,0) rotate(0deg) rotateX(0deg)' },
+      { transform: `translate(${drift}px, ${innerHeight + 80}px) rotate(${rot}deg) rotateX(${flip}deg)` }
+    ], { duration: 2600 + Math.random() * 2200, delay: Math.random() * 1000, easing: 'cubic-bezier(.3,.3,.6,1)', fill: 'backwards' })
+      .onfinish = () => el.remove();
+  }
+}
+
 /* Keyboard shortcuts (only active in study mode) */
 document.addEventListener('keydown', e => {
   if (view === 'quiz' && quiz.stage === 'q' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
     const k = parseInt(e.key, 10);                       // keys 1-4 pick an answer
     if (k >= 1 && k <= 4) document.querySelector(`[data-opt="${k - 1}"]`)?.click();
     else if (e.key === 'Enter' && !e.target.closest('button')) document.getElementById('qnext')?.click();
+    else if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey) document.getElementById('qimg')?.click();
     return;
   }
   if (view === 'listen' && lst && lst.stage === 'play' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
@@ -2064,6 +2559,8 @@ document.addEventListener('keydown', e => {
   else if (k === 's') click('shuffle');
   else if (k === 'f') $app.toggleStar?.();
   else if (k === 'q') click('quiz');
+  else if (k === 'm') click('match');
+  else if (k === 'i') click('imgtoggle');
   else if (k === 'n') click('notes');
   else if (k === 'g') click('google');
   else if (k === 't') click('gtranslate');
@@ -2075,7 +2572,7 @@ document.addEventListener('keydown', e => {
 function openShortcuts() {
   const keys = [['Space / Enter', 'Flip the card'], ['← →', 'Previous / next card'], ['Home / End', 'First / last card'],
     ...(canSpeak ? [['R', 'Read the side showing aloud (again to stop)'], ['A', 'Autoplay on / off']] : []),
-    ['F', 'Star / unstar the card'], ['S', 'Shuffle'], ['Q', 'Quiz this deck'], ['N', 'Notes'], ['G', 'Search Google'], ['T', 'Google Translate'],
+    ['F', 'Star / unstar the card'], ['S', 'Shuffle'], ['Q', 'Quiz this deck'], ['M', 'Match game'], ['I', 'Show / hide images'], ['N', 'Notes'], ['G', 'Search Google'], ['T', 'Google Translate'],
     ['Esc', 'Back to decks'], ['?', 'Show this list'], ['/', 'Search cards (on the decks page)']];
   const kbd = t => t.split(' / ').map(x => `<kbd class="inline-block min-w-[1.75rem] text-center px-1.5 py-0.5 rounded-md border border-black/20 dark:border-white/20 bg-white dark:bg-[#16211d] text-sm font-mono">${x}</kbd>`).join(' ');
   const wrap = document.createElement('div');
@@ -2109,8 +2606,13 @@ document.getElementById('theme').onclick = () => {
 // stop "Clear browsing data" from deleting it; use Back up for that.
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
-render();
-if (getSync()) syncNow();                 // pull + push on page load
+// Load the stored card images first, then draw the page and sync
+IDB.all().then(rows => rows.forEach(([k, v]) => { if (isImgData(v)) images.set(k, v); }))
+  .catch(() => {})
+  .finally(() => {
+    render();
+    if (getSync()) syncNow();             // pull + push on page load
+  });
 document.addEventListener('visibilitychange', () => {   // and when you come back to the tab
   const c = getSync();
   if (document.visibilityState === 'visible' && c && Date.now() - (c.last || 0) > 30000) syncNow();
