@@ -165,8 +165,11 @@ function notify(msg) {
    50-200 KB each). All images are loaded into the `images` map at start-up so
    the rest of the app can read them instantly. */
 const images = new Map();                       // image id -> data URL
-const isImgId = s => typeof s === 'string' && /^[a-z0-9]{1,40}$/i.test(s);
-const isImgData = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s);
+const isImgId = s => typeof s === 'string' && /^[\w-]{1,64}$/.test(s);
+// Checked in two steps (header, then "no bad characters") so even multi-MB
+// pictures are checked quickly and safely in every browser
+const isImgData = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(s)
+  && !/[^A-Za-z0-9+/=]/.test(s.slice(s.indexOf(',') + 1));
 const imgSrc = id => (id && images.get(id)) || '';
 const IDB = (() => {
   let p = null;
@@ -179,6 +182,7 @@ const IDB = (() => {
   const tx = (mode, fn) => open().then(db => new Promise((res, rej) => {
     const t = db.transaction('images', mode), out = fn(t.objectStore('images'));
     t.oncomplete = () => res(out); t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new DOMException('Write was cancelled', 'AbortError'));   // e.g. storage full
   }));
   return {
     put: (k, v) => tx('readwrite', s => { s.put(v, k); }),
@@ -594,30 +598,143 @@ function backupAll() {
   render();
 }
 
-function restoreFrom(file) {
+/* Restoring can bring in hundreds of pictures (several MB each if they came
+   from another app), so it works step by step:
+     1. read + check the file, and gather its pictures (from the backup's
+        "images" list, or written straight into cards by other apps),
+     2. shrink any oversized picture the same way uploads are shrunk,
+     3. store pictures ONE AT A TIME in IndexedDB, counting any that don't fit,
+     4. only then add the decks (undoing everything if the deck list itself
+        can't be saved), and open the top level so the new decks are in view.
+   A deck already on this device is updated when the backup copy is newer;
+   otherwise it keeps its own cards but gains any pictures it was missing. */
+let restoring = false;
+const readText = file => new Promise((res, rej) => {
   const rd = new FileReader();
-  rd.onload = () => {
-    try {
-      const data = JSON.parse(rd.result);
-      const isCard = c => c && typeof c.term === 'string' && typeof c.definition === 'string';
-      // Re-build every record from known fields only, so a bad file can't inject junk
-      const inDecks = (data.decks || []).filter(d => d && typeof d.title === 'string' && Array.isArray(d.cards)).map(d => ({
-        id: String(d.id || uid()), title: d.title, folderId: d.folderId || null, modified: +d.modified || 0,
-        cards: d.cards.filter(isCard).map(cleanCard), notes: cleanNotes(d.notes)
-      }));
-      const inFolders = (data.folders || []).filter(f => f && typeof f.name === 'string')
-        .map(f => ({ id: String(f.id || uid()), name: f.name, created: +f.created || 0 }));
-      const haveD = new Set(decks.map(d => d.id)), haveF = new Set(folders.map(f => f.id));
-      const newD = inDecks.filter(d => !haveD.has(d.id)), newF = inFolders.filter(f => !haveF.has(f.id));
-      Object.entries(data.images || {}).forEach(([id, v]) => { if (isImgId(id) && isImgData(v) && !images.has(id)) saveImage(id, v); });
-      decks = [...decks, ...newD]; folders = [...folders, ...newF];
-      decks.forEach(d => { if (d.folderId && !folders.some(f => f.id === d.folderId)) d.folderId = null; });
-      saveDecks(); saveFolders();
-      alert(`Restored ${newD.length} deck${newD.length === 1 ? '' : 's'} and ${newF.length} folder${newF.length === 1 ? '' : 's'}.`);
-      render();
-    } catch (e) { alert('That file could not be read. Choose a .json backup made by JimNote.'); }
-  };
-  rd.readAsText(file);
+  rd.onload = () => res(rd.result); rd.onerror = () => rej(rd.error); rd.readAsText(file);
+});
+const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+// Accept pictures written a little differently by other apps (image/jpg, line breaks)
+function normImg(v) {
+  if (typeof v !== 'string' || !v.startsWith('data:image/')) return null;
+  const i = v.indexOf(',');
+  if (i < 0 || i > 60) return null;
+  const head = v.slice(0, i).toLowerCase().replace('image/jpg;', 'image/jpeg;');
+  const out = head + ',' + v.slice(i + 1).replace(/\s+/g, '');
+  return isImgData(out) ? out : null;
+}
+function dataToBlob(d) {
+  const i = d.indexOf(','), bin = atob(d.slice(i + 1)), u = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+  return new Blob([u], { type: d.slice(5, d.indexOf(';')) });
+}
+// Pictures bigger than JimNote makes itself are shrunk to 1200 px JPEG
+async function shrinkImg(d) {
+  if (d.length < 400000) return d;
+  try { const out = await compressImage(dataToBlob(d)); return out.length < d.length ? out : d; }
+  catch (e) { return d; }   // can't decode it here: keep it as it is
+}
+
+async function restoreFrom(file) {
+  if (restoring) return;
+  restoring = true;
+  try { await restoreRun(file); }
+  finally { restoring = false; }
+}
+
+async function restoreRun(file) {
+  notify(`Reading ${file.name || 'backup'} (${mb(file.size)})…`);
+  let data;
+  try { data = JSON.parse(await readText(file)); }
+  catch (e) {
+    alert(e instanceof SyntaxError
+      ? 'That file could not be read. Choose a .json backup made by JimNote.'
+      : `This browser ran out of memory or couldn't open the file (${mb(file.size)}). Close other tabs and try again, or try on a computer.`);
+    return;
+  }
+  if (!data || typeof data !== 'object') return alert('That file could not be read. Choose a .json backup made by JimNote.');
+  if (!Array.isArray(data.decks) && Array.isArray(data.cards)) data = { decks: [data] };   // a single deck on its own
+
+  // 1. Gather pictures: the backup's image list, plus any written straight into cards
+  const pics = new Map();
+  const list = data.images;
+  if (Array.isArray(list)) list.forEach(x => { if (x && isImgId(String(x.id))) { const v = normImg(x.data || x.src || x.url); if (v) pics.set(String(x.id), v); } });
+  else if (list && typeof list === 'object') Object.entries(list).forEach(([id, v]) => { const n = normImg(v); if (isImgId(id) && n) pics.set(id, n); });
+  const rawDecks = (Array.isArray(data.decks) ? data.decks : []).map(d => !d || !Array.isArray(d.cards) ? d : ({ ...d,
+    cards: d.cards.map(c => {
+      if (!c || isImgId(c.image)) return c;
+      const v = normImg(c.image) || normImg(c.img) || normImg(c.imageData) || normImg(c.picture);
+      if (!v) return c;
+      const id = uid(); pics.set(id, v); return { ...c, image: id };
+    }) }));
+  const { decks: inDecks, folders: inFolders } = cleanData({ decks: rawDecks, folders: Array.isArray(data.folders) ? data.folders : [] });
+  if (!inDecks.length && !inFolders.length) return alert('That file has no decks in it. Choose a .json backup made by JimNote.');
+
+  // 2. Work out what changes (on copies, so nothing is touched until the end)
+  const now = Date.now(), byId = new Map(decks.map(d => [d.id, d]));
+  const nextDecks = decks.map(d => d), changed = new Set();
+  let added = 0, updated = 0;
+  const key = c => c.term + '\u0000' + c.definition;
+  inDecks.forEach(d => {
+    const local = byId.get(d.id);
+    if (!local) { nextDecks.push({ ...d, modified: now }); changed.add(d.id); added++; return; }
+    if (JSON.stringify([local.title, local.cards, local.notes || []]) === JSON.stringify([d.title, d.cards, d.notes])) return;
+    let copy;
+    if ((d.modified || 0) > (local.modified || 0)) copy = { ...d, folderId: local.folderId };   // backup is newer
+    else {                                                                                     // keep local cards, add missing pictures
+      const imgOf = new Map(d.cards.filter(c => c.image).map(c => [key(c), c.image]));
+      let filled = 0;
+      const cards = local.cards.map(c => !c.image && imgOf.has(key(c)) ? (filled++, { ...c, image: imgOf.get(key(c)) }) : c);
+      if (!filled) return;
+      copy = { ...local, cards };
+    }
+    nextDecks[nextDecks.indexOf(local)] = { ...copy, modified: now }; changed.add(d.id); updated++;
+  });
+  const haveF = new Set(folders.map(f => f.id));
+  const newF = inFolders.filter(f => !haveF.has(f.id)).map(f => ({ ...f, modified: now }));
+  const nextFolders = [...folders, ...newF];
+  nextDecks.forEach((d, i) => { if (d.folderId && !nextFolders.some(f => f.id === d.folderId)) nextDecks[i] = { ...d, folderId: null }; });
+
+  // 3. Store the pictures the restored decks use, one at a time
+  // (every picture a deck needs and this device lacks, so a restore also repairs synced decks)
+  const need = [...new Set(nextDecks.flatMap(d => d.cards.map(c => c.image).filter(Boolean)))]
+    .filter(id => pics.has(id) && !images.has(id));
+  let failed = 0, storageFull = false;
+  for (let i = 0; i < need.length; i++) {
+    if (i % 5 === 0) notify(`Restoring pictures… ${i} of ${need.length}`);
+    const id = need[i], v = await shrinkImg(pics.get(id));
+    pics.delete(id);                          // free memory as we go
+    images.set(id, v);                        // shows straight away, even if it can't be stored
+    try { await IDB.put(id, v); }
+    catch (e) { failed++; if (e && (e.name === 'QuotaExceededError' || /quota|space|full/i.test(e.message || ''))) storageFull = true; }
+  }
+
+  // 4. Save the decks; if even the text doesn't fit, undo the whole restore
+  try {
+    localStorage.setItem(KEY, JSON.stringify(nextDecks));
+    localStorage.setItem(FKEY, JSON.stringify(nextFolders));
+  } catch (e) {
+    try { localStorage.setItem(KEY, JSON.stringify(decks)); localStorage.setItem(FKEY, JSON.stringify(folders)); } catch (e2) {}
+    need.forEach(id => { images.delete(id); IDB.del(id).catch(() => {}); });
+    alert('Nothing was restored: this browser’s storage is full, so the decks couldn’t be saved. Delete decks you no longer need (or clear other sites’ data), then restore again.');
+    return;
+  }
+  decks = nextDecks; folders = nextFolders;
+  changed.forEach(id => delete tomb.d[id]); newF.forEach(f => delete tomb.f[f.id]);   // so Sync doesn't treat them as deleted
+  saveTomb(); scheduleSync();
+
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  let msg = added || updated || newF.length
+    ? `Restored ${n(added, 'deck')}${updated ? `, updated ${n(updated, 'deck')}` : ''} and ${n(newF.length, 'folder')}`
+      + (need.length ? `, with ${n(need.length - failed, 'picture')}.` : '.')
+    : 'Everything in this backup is already on this device.';
+  if (failed) {
+    msg += `\n\n${n(failed, 'picture')} couldn't be saved on this device because ${storageFull ? "the browser's storage is full" : 'the browser refused to store them (private browsing?)'}. `
+      + `They show until you close the page${getSync() ? ', and Sync will upload them to GitHub' : ''}. Free up space and restore again to keep them.`;
+  }
+  alert(msg);
+  currentFolder = null;                       // show the top level, where restored decks and folders are
+  render();
 }
 
 function deckCard(d) {
