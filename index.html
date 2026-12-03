@@ -2671,7 +2671,7 @@ function startGames(folderId) {
   const p = gamePrefs(), list = gameDecks(folderId);
   const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
   games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: p.game === 'match' ? 'match' : 'mines', mode: p.mode === 'hard' ? 'hard' : 'normal',
-    src: p.src === 'bank' ? 'bank' : 'cards', bankId: p.bankId || null };
+    src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [] };
   ms = null;
   go('games');
 }
@@ -2760,6 +2760,14 @@ function parseQBank(text, name) {
   if (!qs.length) throw new Error('No questions were found in that file. See “File format” for what it should look like.');
   return qs;
 }
+// The chosen question sets combined into one bank (a question that is in several sets is kept once)
+function msMergeSets(ids) {
+  const seen = new Set(), qs = [];
+  loadQBanks().filter(b => ids.includes(b.id)).forEach(b => b.qs.forEach(x => {
+    const k = x.q + '\u0000' + x.a; if (!seen.has(k)) { seen.add(k); qs.push(x); }
+  }));
+  return { qs };
+}
 // Uploaded bank -> game questions (same shape as msBank)
 function msBankFromQB(bank) {
   const qs = (bank && bank.qs) || [];
@@ -2775,13 +2783,14 @@ function renderGames() {
   const g = games;
   if (!g) return go('dashboard');
   const folder = folders.find(f => f.id === g.folderId), list = gameDecks(g.folderId), banks = loadQBanks();
-  if (!banks.some(b => b.id === g.bankId)) g.bankId = banks.length ? banks[banks.length - 1].id : null;
-  const bankQs = () => msBankFromQB(banks.find(b => b.id === g.bankId));
+  g.bankIds = g.bankIds.filter(id => banks.some(b => b.id === id));
+  const bankQs = () => msBankFromQB(msMergeSets(g.bankIds));
   g.picked = g.picked.filter(id => list.some(d => d.id === id));
   const choice = (attr, val, cur, title, sub) => `<button ${attr}="${val}" aria-pressed="${cur === val}" class="text-left p-4 rounded-xl border-2 transition ${cur === val ? 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10' : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] hover:border-brand/60'}">
       <span class="block font-bold">${title}</span><span class="block text-sm opacity-70 mt-1">${sub}</span></button>`;
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
-    <div class="mb-4"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button></div>
+    <div class="sticky top-16 z-[5] -mx-4 px-4 py-2 mb-2 flex items-center justify-between gap-3 bg-[#f2f6f4]/90 dark:bg-[#0d1512]/90 backdrop-blur"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button>
+      <button id="ggo-top" class="${btnPrimary} !py-2 disabled:opacity-40 disabled:pointer-events-none">${icon.play} Start</button></div>
     <h1 class="text-3xl font-bold tracking-tight break-words">Games${folder ? ': ' + esc(folder.name) : ''}</h1>
     <p class="opacity-60 mt-1 mb-5">Pick a game and the decks to play with.</p>
     <p class="font-medium mb-2">Game</p>
@@ -2798,20 +2807,22 @@ function renderGames() {
     <p class="font-medium mt-6 mb-2">Questions from</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-gsrc', 'cards', g.src, 'My cards', `Multiple choice made from the cards in the decks below. Questions show the ${sideName(first).toLowerCase()} (change this in a quiz's settings).`)}
-      ${choice('data-gsrc', 'bank', g.src, 'A question bank', 'Upload your own multiple-choice questions as a file.')}
+      ${choice('data-gsrc', 'bank', g.src, 'A question bank', 'Your own multiple-choice questions, uploaded as files. Add as many sets as you like and pick which to use.')}
     </div>
     ${g.src === 'bank' ? `<div class="mt-3 space-y-2">
-      ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${b.id === g.bankId ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#16211d]">
-        <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"><input type="radio" name="gbank" data-gbank="${b.id}" ${b.id === g.bankId ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
+      ${banks.length ? `<div class="flex flex-wrap items-center gap-2"><p class="text-sm font-medium mr-auto">Question sets to use</p>
+        <button id="gball" class="${btnGhost} !py-1.5">Select all</button><button id="gbnone" class="${btnGhost} !py-1.5">Clear</button></div>` : ''}
+      ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${g.bankIds.includes(b.id) ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#16211d]">
+        <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"><input type="checkbox" data-gbank="${b.id}" ${g.bankIds.includes(b.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
         <span class="min-w-0"><span class="block font-medium truncate">${esc(b.name)}</span><span class="block text-sm opacity-60">${b.qs.length} question${b.qs.length === 1 ? '' : 's'} · added ${fmtDate(b.added)}</span></span></label>
-        <button data-gbdel="${b.id}" aria-label="Delete question bank" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button></div>`).join('')}
-      ${banks.length ? '' : '<p class="text-sm opacity-70">No question banks yet.</p>'}
+        <button data-gbdel="${b.id}" aria-label="Delete question set" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button></div>`).join('')}
+      ${banks.length ? '' : '<p class="text-sm opacity-70">No question sets yet. Add one or more files of questions.</p>'}
       <div class="flex flex-wrap items-center gap-2 pt-1">
-        <button id="gbup" class="${btnGhost} !py-2">${icon.upload} Upload question bank</button>
-        <input type="file" id="gbfile" accept=".txt,.csv,.tsv,.json,text/plain,text/csv,application/json" class="hidden">
+        <button id="gbup" class="${btnGhost} !py-2">${icon.upload} Add question sets</button>
+        <input type="file" id="gbfile" multiple accept=".txt,.csv,.tsv,.json,text/plain,text/csv,application/json" class="hidden">
       </div>
       <details class="text-sm rounded-xl bg-black/5 dark:bg-white/5 p-3"><summary class="cursor-pointer font-medium">File format</summary>
-        <p class="mt-2 opacity-80">A .txt file with one question per block and a blank line between questions. The first line is the question, then the choices. Put * in front of the right answer:</p>
+        <p class="mt-2 opacity-80">Each file becomes one question set. A .txt file has one question per block and a blank line between questions. The first line is the question, then the choices. Put * in front of the right answer:</p>
         <pre class="mt-2 p-2 rounded-lg bg-white dark:bg-[#16211d] overflow-auto text-xs">What is the powerhouse of the cell?
 *Mitochondria
 Nucleus
@@ -2822,7 +2833,7 @@ Which gas do plants take in?
 *Carbon dioxide
 Oxygen
 Nitrogen</pre>
-        <p class="mt-2 opacity-80">Also accepted: a spreadsheet saved as .csv (or tab-separated text) with the question, the right answer, then wrong answers in each row, or JSON like <code>[{"question": "…", "answer": "…", "wrong": ["…"]}]</code>. If a question has no wrong answers, the right answers of other questions are used. Question banks are saved on this device only (not synced).</p>
+        <p class="mt-2 opacity-80">Also accepted: a spreadsheet saved as .csv (or tab-separated text) with the question, the right answer, then wrong answers in each row, or JSON like <code>[{"question": "…", "answer": "…", "wrong": ["…"]}]</code>. If a question has no wrong answers, the right answers of other questions are used. Question sets are saved on this device only (not synced).</p>
       </details></div>` : ''}` : ''}
     <div class="${g.game === 'mines' && g.src === 'bank' ? 'hidden' : ''}">
     <div class="flex flex-wrap items-center gap-2 mt-6 mb-3">
@@ -2835,32 +2846,42 @@ Nitrogen</pre>
       <span class="min-w-0 flex-1"><span class="block font-medium truncate">${esc(d.title)}</span>
       <span class="block text-sm opacity-60">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></span></label>`).join('')}</div></div>
     <p id="ginfo" class="text-sm opacity-70 mt-4 min-h-[1.25rem]"></p>
-    <button id="ggo" class="${btnPrimary} mt-3 !px-8 !py-3 text-lg disabled:opacity-40 disabled:pointer-events-none">${icon.play} Play</button>
+    <button id="ggo" class="${btnPrimary} mt-3 !px-8 !py-3 text-lg disabled:opacity-40 disabled:pointer-events-none">${icon.play} Start</button>
   </div>`;
-  const savePrefs = () => { try { localStorage.setItem(GKEY, JSON.stringify({ game: g.game, mode: g.mode, src: g.src, bankId: g.bankId })); } catch (e) {} };
+  const savePrefs = () => { try { localStorage.setItem(GKEY, JSON.stringify({ game: g.game, mode: g.mode, src: g.src, bankIds: g.bankIds })); } catch (e) {} };
   $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { g.game = b.dataset.game; savePrefs(); renderGames(); });
   $app.querySelectorAll('[data-gmode]').forEach(b => b.onclick = () => { g.mode = b.dataset.gmode; savePrefs(); renderGames(); });
   $app.querySelectorAll('[data-gsrc]').forEach(b => b.onclick = () => { g.src = b.dataset.gsrc; savePrefs(); renderGames(); });
-  $app.querySelectorAll('[data-gbank]').forEach(b => b.onchange = () => { g.bankId = b.dataset.gbank; savePrefs(); renderGames(); });
+  const setBanks = ids => { g.bankIds = ids; savePrefs(); renderGames(); };
+  $app.querySelectorAll('[data-gbank]').forEach(b => b.onchange = () => setBanks(b.checked ? [...g.bankIds, b.dataset.gbank] : g.bankIds.filter(id => id !== b.dataset.gbank)));
+  const gba = document.getElementById('gball'); if (gba) gba.onclick = () => setBanks(banks.map(b => b.id));
+  const gbn = document.getElementById('gbnone'); if (gbn) gbn.onclick = () => setBanks([]);
   $app.querySelectorAll('[data-gbdel]').forEach(b => b.onclick = async () => {
     const bk = banks.find(x => x.id === b.dataset.gbdel);
-    if (!bk || !(await dialog({ title: 'Delete question bank?', message: `“${bk.name}” will be removed from this device.`, ok: 'Delete', danger: true }))) return;
+    if (!bk || !(await dialog({ title: 'Delete question set?', message: `“${bk.name}” will be removed from this device.`, ok: 'Delete', danger: true }))) return;
     saveQBanks(loadQBanks().filter(x => x.id !== bk.id)); renderGames();
   });
   const gbf = document.getElementById('gbfile');
   if (gbf) {
     document.getElementById('gbup').onclick = () => gbf.click();
     gbf.onchange = async () => {
-      const f = gbf.files[0]; gbf.value = '';
-      if (!f) return;
-      if (f.size > 2 * 1048576) return alert('That file is too big for a question bank (over 2 MB).');
-      let qs;
-      try { qs = parseQBank(await readText(f), f.name); } catch (e) { return alert(e.message); }
-      const bk = { id: uid(), name: f.name.replace(/\.[^.]+$/, '') || 'Question bank', added: Date.now(), qs };
-      if (!saveQBanks([...loadQBanks(), bk])) return alert("This browser's storage is full, so the question bank couldn't be saved.");
-      g.bankId = bk.id; savePrefs();
-      const usable = msBankFromQB(bk).length;
-      notify(`Added “${bk.name}”: ${qs.length} question${qs.length === 1 ? '' : 's'}` + (usable < qs.length ? `, ${qs.length - usable} without any wrong answers to offer.` : '.'));
+      const files = [...gbf.files]; gbf.value = '';
+      if (!files.length) return;
+      const added = [], problems = [];
+      for (const f of files) {
+        if (f.size > 2 * 1048576) { problems.push(`${f.name}: too big (over 2 MB)`); continue; }
+        try {
+          const qs = parseQBank(await readText(f), f.name);
+          added.push({ id: uid(), name: f.name.replace(/\.[^.]+$/, '') || 'Question set', added: Date.now(), qs });
+        } catch (e) { problems.push(`${f.name}: ${e.message}`); }
+      }
+      if (added.length) {
+        if (!saveQBanks([...loadQBanks(), ...added])) return alert("This browser's storage is full, so the question sets couldn't be saved.");
+        g.bankIds = [...g.bankIds, ...added.map(b => b.id)]; savePrefs();   // new sets are ticked straight away
+        const n = added.reduce((t, b) => t + b.qs.length, 0);
+        notify(`Added ${added.length === 1 ? '“' + added[0].name + '”' : added.length + ' question sets'}: ${n} question${n === 1 ? '' : 's'}.`);
+      }
+      if (problems.length) alert('Some files could not be added:\n\n' + problems.join('\n'));
       renderGames();
     };
   }
@@ -2872,25 +2893,27 @@ Nitrogen</pre>
       return { ok: n >= 2, msg: n >= 2 ? `${n} cards can be matched.` : 'Match needs at least 2 cards with different terms and definitions.' };
     }
     const fromBank = g.src === 'bank', n = fromBank ? bankQs().length : msBank(m).length;
-    if (fromBank && !g.bankId) return { ok: false, msg: 'Upload a question bank to play.' };
-    return { ok: fromBank ? n >= 1 : n >= 2, msg: fromBank && !n ? 'This question bank has no usable questions.' : !fromBank && n < 2 ? 'Minesweeper needs at least 2 cards with different answers.'
-      : `${n} question${n === 1 ? '' : 's'} in the bank` + (n < 4 ? '. With fewer than 4 different answers some questions have fewer choices.' : n < 15 ? '. Questions will repeat once the bank runs out.' : '.') };
+    if (fromBank && !banks.length) return { ok: false, msg: 'Add a question set to play.' };
+    if (fromBank && !g.bankIds.length) return { ok: false, msg: 'Choose at least one question set.' };
+    return { ok: fromBank ? n >= 1 : n >= 2, msg: fromBank && !n ? 'These question sets have no usable questions.' : !fromBank && n < 2 ? 'Minesweeper needs at least 2 cards with different answers.'
+      : (fromBank ? `${g.bankIds.length} set${g.bankIds.length === 1 ? '' : 's'} · ` : '') + `${n} question${n === 1 ? '' : 's'} in the bank` + (n < 4 && !fromBank ? '. With fewer than 4 different answers some questions have fewer choices.' : n < 15 ? '. Questions will repeat once the bank runs out.' : '.') };
   };
   const update = () => {
     g.picked = boxes.filter(b => b.checked).map(b => b.dataset.gdeck);
     const c = check();
     const noDecks = g.game === 'mines' && g.src === 'bank';
     document.getElementById('ginfo').textContent = noDecks ? c.msg : g.picked.length ? `${g.picked.length} deck${g.picked.length === 1 ? '' : 's'} selected · ${c.msg}` : 'No decks selected yet.';
-    document.getElementById('ggo').disabled = (!noDecks && !g.picked.length) || !c.ok;
+    const off = (!noDecks && !g.picked.length) || !c.ok;
+    ['ggo', 'ggo-top'].forEach(id => { const el = document.getElementById(id); el.disabled = off; el.title = off ? c.msg : ''; });
   };
   boxes.forEach(b => b.onchange = update);
   document.getElementById('gall').onclick = () => { boxes.forEach(b => b.checked = true); update(); };
   document.getElementById('gnone').onclick = () => { boxes.forEach(b => b.checked = false); update(); };
-  document.getElementById('ggo').onclick = () => {
+  document.getElementById('ggo-top').onclick = document.getElementById('ggo').onclick = () => {
     if (!check().ok) return;
     const m = mixDeck(g.picked, g.folderId);
     if (g.game === 'match') return startMatch(m);
-    playMines(m, g.mode, g.src === 'bank' ? g.bankId : null);
+    playMines(m, g.mode, g.src === 'bank' ? g.bankIds : null);
   };
   $app.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => go('dashboard'));
   update();
@@ -2906,13 +2929,14 @@ const msNb = i => {                                   // indexes of the up-to-8 
   }
   return out;
 };
-function playMines(deck, mode, bankId = null) {
+function playMines(deck, mode, bankIds = null) {
   if (ms) clearInterval(ms.timerId);
   const cells = Array.from({ length: MS_N * MS_N }, () => ({ mine: false, n: 0, open: false, flag: false, unknown: false, defused: false, boom: false }));
   shuffleArr(cells.map((c, i) => i)).slice(0, MS_MINES).forEach(i => cells[i].mine = true);
   cells.forEach((c, i) => c.n = msNb(i).filter(j => cells[j].mine).length);
-  const qb = bankId && loadQBanks().find(b => b.id === bankId);
-  ms = { stage: 'play', mode, deck, bankId: qb ? bankId : null, bank: qb ? msBankFromQB(qb) : msBank(deck), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
+  const qbQs = bankIds && bankIds.length ? msBankFromQB(msMergeSets(bankIds)) : null;
+  const useQB = qbQs && qbQs.length > 0;            // (sets deleted since: fall back to the cards)
+  ms = { stage: 'play', mode, deck, bankIds: useQB ? bankIds : null, bank: useQB ? qbQs : msBank(deck), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
     startedAt: Date.now(), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
   // Free start: a random safe tile, an empty (0) one when there is one, so the game opens with an area
   const safe = cells.map((c, i) => i).filter(i => !cells[i].mine), zeros = safe.filter(i => !cells[i].n);
@@ -2963,7 +2987,7 @@ function msAsk({ title, sub }) {
         </div>
         ${sub ? `<p class="text-sm opacity-70 mt-1">${esc(sub)}</p>` : ''}
         <div class="rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 mt-4">
-          <p class="text-xs opacity-50 mb-1">${g.bankId ? 'Question' : sideName(first)}</p>
+          <p class="text-xs opacity-50 mb-1">${g.bankIds ? 'Question' : sideName(first)}</p>
           <p class="text-xl font-bold break-words">${esc(q.prompt)}</p>
         </div>
         <div class="space-y-2 mt-4">${q.options.map((o, k) => `<button data-msopt="${k}" class="w-full text-left px-4 py-3 rounded-xl border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#16211d] hover:border-brand dark:hover:border-brand-light transition break-words"><span class="opacity-50 mr-2">${k + 1}</span>${esc(o)}</button>`).join('')}</div>
@@ -3181,7 +3205,7 @@ function renderMines() {
     if (d) { e.preventDefault(); const j = i + d; if (j >= 0 && j < MS_N * MS_N && !(Math.abs(d) === 1 && Math.floor(j / MS_N) !== Math.floor(i / MS_N))) board.children[j].focus(); }
   });
   const ck = document.getElementById('mscheck'); if (ck) ck.onclick = msCheck;
-  const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankId);
+  const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankIds);
   const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
   $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
     if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your board will be lost.', ok: 'Leave', danger: true }))) return;
