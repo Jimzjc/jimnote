@@ -488,9 +488,10 @@ function openSync() {
 
 /* ---------- Router ---------- */
 function render() {
+  if (view !== 'games' && ms) msLeave();          // leaving Minesweeper ends the game
   if (view !== 'study' && view !== 'listen') stopSpeech();
   if (view !== 'listen') stopListen();
-  ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes, match: renderMatch })[view]();
+  ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes, match: renderMatch, games: renderGames })[view]();
   window.scrollTo(0, 0);
 }
 function go(v) { view = v; render(); }
@@ -808,6 +809,7 @@ function renderDashboard() {
       <p class="opacity-60 mt-1">${folder ? deckList.length + ' deck' + (deckList.length === 1 ? '' : 's') + ' in this folder' : 'Saved on this device'}</p></div>
       <div class="flex gap-2 flex-wrap">
         ${folder ? '' : `<button data-newfolder class="${btnGhost}">${icon.folder.replace('w-6 h-6', 'w-5 h-5')} New folder</button>`}
+        ${deckList.length && (folder || !folders.length) ? `<button data-games class="${btnGhost}">${icon.games} Games</button>` : ''}
         ${folder && deckList.length && canSpeak ? `<button data-listen class="${btnGhost}">${icon.speaker} Read aloud</button>` : ''}
         ${folder && deckList.length ? `<button data-mixquiz class="${btnGhost}">${icon.play} Mixed quiz</button>` : ''}
         ${folder && deckList.length ? (starredDeck(currentFolder).cards.length
@@ -875,6 +877,7 @@ function renderDashboard() {
   q('[data-quiz]').forEach(b => b.onclick = () => startQuiz(decks.find(d => d.id === b.dataset.quiz)));
   q('[data-notes]').forEach(b => b.onclick = () => startNotes(decks.find(d => d.id === b.dataset.notes)));
   q('[data-match]').forEach(b => b.onclick = () => startMatch(decks.find(d => d.id === b.dataset.match)));
+  q('[data-games]').forEach(b => b.onclick = () => startGames(currentFolder));
   q('[data-mixquiz]').forEach(b => b.onclick = () => startMixPick(currentFolder));
   q('[data-listen]').forEach(b => b.onclick = () => startListen(currentFolder));
   const rf = document.getElementById('restorefile');
@@ -2628,6 +2631,562 @@ function renderMatch() {
     }
   });
   bindBack();
+}
+
+/* ---------- Games ----------
+   The Games button (on a page of decks) opens a picker: choose a game and the
+   decks to play with. Match runs on the chosen decks mixed together.
+
+   Minesweeper: a 12 x 12 board with 20 mines. Questions come from a question
+   bank built from the cards in the chosen decks (prompt = the side the user
+   shows first; 3 wrong options = answers from OTHER cards, never another
+   answer of a card with the same prompt, so there is only one right answer).
+   The bank is shuffled and each question is used once before any repeats.
+     Normal: flip freely. Flipping a mine asks up to 3 questions: a right
+       answer defuses it (it stays on the board, green, and counts as found);
+       3 wrong answers end the game. Win = every safe tile flipped and every
+       mine flagged or defused.
+     Hardcore: every flip asks a question first. Right: the tile flips
+       normally. Wrong on a safe tile: it flips as "?" (no number). A mine
+       asks 3 questions in all (the flip question is the 1st); each wrong
+       answer costs 1 of 3 hearts. 25 flags at most. The win is claimed with
+       the Check button once 20 mines are flagged/found: wrong flags cost a
+       heart (so moving one flag around to find the last mine isn't free).
+   Both: one random safe tile (an empty "0" one when possible) is flipped at
+   the start; flipped tiles can't be flipped again; flagged tiles can't be
+   flipped until unflagged; a 0 opens its neighbours (Hardcore: only after a
+   right answer). The question pop-up can't be closed; leaving ends the game.
+   Mouse: left click flips, right click flags. Touch: tap flips, press and
+   hold flags (without flipping, and without the phone's context menu). */
+const MS_N = 12, MS_MINES = 20, MS_FLAGS = 25, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
+let games = null;     // picker: {folderId, picked, game, mode}
+let ms = null;        // minesweeper game state
+const gamePrefs = () => { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch (e) { return {}; } };
+const fmtMS = sec => pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60);
+icon.games = '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.6 7l-1 2.4a2.6 2.6 0 0 1-4.3.7L14.5 15h-5l-1.8 2.1a2.6 2.6 0 0 1-4.3-.7l-1-2.4A5 5 0 0 1 7 7z"/><path d="M7.5 10v3M6 11.5h3M15.5 11h.01M17.5 12.5h.01"/></svg>';
+
+// The decks a Games picker offers: the open folder's decks (or the loose decks at the top level)
+const gameDecks = fid => sortItems(decks.filter(d => (d.folderId || null) === fid), 'title', 'modified');
+function startGames(folderId) {
+  const p = gamePrefs(), list = gameDecks(folderId);
+  const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
+  games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: p.game === 'match' ? 'match' : 'mines', mode: p.mode === 'hard' ? 'hard' : 'normal',
+    src: p.src === 'bank' ? 'bank' : 'cards', bankId: p.bankId || null };
+  ms = null;
+  go('games');
+}
+
+// Question bank from a (mixed) deck: one question per card with a distinct prompt+answer
+function msBank(deck) {
+  const cards = deck.cards.filter(c => clean(frontOf(c)) && clean(backOf(c)));
+  const seen = new Set(), qs = [];
+  cards.forEach(c => {
+    const key = frontOf(c) + '\u0000' + backOf(c);
+    if (seen.has(key)) return; seen.add(key);
+    // answers that are also right for this prompt (same prompt on another card) are never offered as wrong
+    const alsoRight = new Set(cards.filter(o => frontOf(o) === frontOf(c)).map(backOf));
+    const wrongPool = [...new Set(cards.map(backOf))].filter(a => !alsoRight.has(a));
+    if (wrongPool.length) qs.push({ prompt: frontOf(c), answer: backOf(c), wrongPool, card: c });
+  });
+  return qs;
+}
+
+/* --- Uploaded question banks ---
+   Instead of the cards, Minesweeper can ask questions from a question bank
+   file the user uploads. Banks are kept on this device only (localStorage
+   QBKEY), as [{id, name, added, qs: [{q, a, w: [wrong answers]}]}].
+   Accepted files:
+     • Text, one question per block (blocks separated by a blank line): the
+       first line is the question, the next lines are the choices, and the
+       right one starts with * (with no *, the first choice is the right one).
+       Choice labels like "A)", "b.", "-" are removed.
+     • Tab-separated or .csv lines: question, right answer, wrong answers…
+     • JSON: a list of {question, answer, wrong: [...]} (also accepts
+       prompt/q, correct/a, options/choices, incorrect/distractors).
+   A question with no wrong answers borrows right answers of other questions. */
+const QBKEY = 'deckly:qbanks';
+const loadQBanks = () => { try { const v = JSON.parse(localStorage.getItem(QBKEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+const saveQBanks = list => { try { localStorage.setItem(QBKEY, JSON.stringify(list)); return true; } catch (e) { return false; } };
+function csvRows(text) {                              // small CSV reader (quotes, "" escapes, commas/newlines in quotes)
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"' && !f) q = true;
+    else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch;
+  }
+  row.push(f); rows.push(row);
+  return rows;
+}
+function parseQBank(text, name) {
+  text = String(text).replace(/^﻿/, '');
+  const fromRow = r => { const c = r.map(x => clean(x)).filter(Boolean); return c.length >= 2 ? { q: c[0], a: c[1], w: c.slice(2) } : null; };
+  let qs = [];
+  const t = text.trim();
+  if (/^[\[{]/.test(t)) {
+    let data; try { data = JSON.parse(t); } catch (e) { throw new Error('That file looks like JSON but could not be read.'); }
+    const list = Array.isArray(data) ? data : data && Array.isArray(data.questions) ? data.questions : [];
+    qs = list.map(x => {
+      if (!x || typeof x !== 'object') return null;
+      const q = clean(x.question ?? x.prompt ?? x.q ?? ''), opts = x.options ?? x.choices;
+      let a = x.answer ?? x.correct ?? x.a;
+      if (typeof a === 'number' && Array.isArray(opts)) a = opts[a];          // answer given as a position in the options
+      a = clean(a ?? '');
+      let w = x.wrong ?? x.incorrect ?? x.distractors;
+      if (!Array.isArray(w)) w = Array.isArray(opts) ? opts.filter(o => clean(o) !== a) : [];
+      return q && a ? { q, a, w: w.map(clean).filter(Boolean) } : null;
+    });
+  } else if (/\.csv$/i.test(name || '')) qs = csvRows(t).map(fromRow);
+  else if (t.split(/\r?\n/).some(l => l.includes('\t'))) qs = t.split(/\r?\n/).map(l => fromRow(l.split('\t')));
+  else {
+    qs = t.split(/\r?\n\s*\r?\n/).map(block => {
+      const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) return null;
+      const q = clean(lines[0].replace(/^(Q(uestion)?\s*\d*[.:)]|\d+[.)])\s*/i, ''));
+      const opts = lines.slice(1).map(l => {
+        const star = /^\*|\*$/.test(l) || /^(answer|correct)\s*:/i.test(l);
+        const txt = clean(l.replace(/^\*\s*|\s*\*$/g, '').replace(/^(answer|correct)\s*:\s*/i, '').replace(/^(\(?[A-Ha-h1-8][.)]|[-•])\s+/, ''));
+        return { txt, star };
+      }).filter(o => o.txt);
+      if (!q || !opts.length) return null;
+      const right = opts.find(o => o.star) || opts[0];
+      return { q, a: right.txt, w: opts.filter(o => o !== right && o.txt !== right.txt).map(o => o.txt) };
+    });
+  }
+  if (qs[0] && /^(question|prompt|q)$/i.test(qs[0].q) && /^(answer|correct|right answer|a)$/i.test(qs[0].a)) qs.shift();   // a header row
+  qs = qs.filter(Boolean).map(x => ({ q: x.q.slice(0, 2000), a: x.a.slice(0, 2000), w: [...new Set(x.w.filter(v => v !== x.a))].slice(0, 20).map(v => v.slice(0, 2000)) }));
+  if (!qs.length) throw new Error('No questions were found in that file. See “File format” for what it should look like.');
+  return qs;
+}
+// Uploaded bank -> game questions (same shape as msBank)
+function msBankFromQB(bank) {
+  const qs = (bank && bank.qs) || [];
+  return qs.map(x => {
+    const alsoRight = new Set(qs.filter(o => o.q === x.q).map(o => o.a));
+    const pool = x.w.length ? x.w.filter(v => !alsoRight.has(v)) : [...new Set(qs.map(o => o.a))].filter(v => !alsoRight.has(v));
+    return pool.length ? { prompt: x.q, answer: x.a, wrongPool: pool } : null;
+  }).filter(Boolean);
+}
+
+function renderGames() {
+  if (ms && ms.stage !== 'pick') return renderMines();
+  const g = games;
+  if (!g) return go('dashboard');
+  const folder = folders.find(f => f.id === g.folderId), list = gameDecks(g.folderId), banks = loadQBanks();
+  if (!banks.some(b => b.id === g.bankId)) g.bankId = banks.length ? banks[banks.length - 1].id : null;
+  const bankQs = () => msBankFromQB(banks.find(b => b.id === g.bankId));
+  g.picked = g.picked.filter(id => list.some(d => d.id === id));
+  const choice = (attr, val, cur, title, sub) => `<button ${attr}="${val}" aria-pressed="${cur === val}" class="text-left p-4 rounded-xl border-2 transition ${cur === val ? 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10' : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] hover:border-brand/60'}">
+      <span class="block font-bold">${title}</span><span class="block text-sm opacity-70 mt-1">${sub}</span></button>`;
+  $app.innerHTML = `<div class="max-w-2xl mx-auto">
+    <div class="mb-4"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button></div>
+    <h1 class="text-3xl font-bold tracking-tight break-words">Games${folder ? ': ' + esc(folder.name) : ''}</h1>
+    <p class="opacity-60 mt-1 mb-5">Pick a game and the decks to play with.</p>
+    <p class="font-medium mb-2">Game</p>
+    <div class="grid sm:grid-cols-2 gap-3">
+      ${choice('data-game', 'mines', g.game, '💣 Minesweeper', 'Clear the board. Hitting a mine means answering questions from your cards.')}
+      ${choice('data-game', 'match', g.game, '🧩 Match', 'Match terms with definitions as fast as you can.')}
+    </div>
+    ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
+    <div class="grid sm:grid-cols-2 gap-3">
+      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${MS_N}×${MS_N} board, ${MS_MINES} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
+      ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
+    </div>
+    <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>
+    <p class="font-medium mt-6 mb-2">Questions from</p>
+    <div class="grid sm:grid-cols-2 gap-3">
+      ${choice('data-gsrc', 'cards', g.src, 'My cards', `Multiple choice made from the cards in the decks below. Questions show the ${sideName(first).toLowerCase()} (change this in a quiz's settings).`)}
+      ${choice('data-gsrc', 'bank', g.src, 'A question bank', 'Upload your own multiple-choice questions as a file.')}
+    </div>
+    ${g.src === 'bank' ? `<div class="mt-3 space-y-2">
+      ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${b.id === g.bankId ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#16211d]">
+        <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"><input type="radio" name="gbank" data-gbank="${b.id}" ${b.id === g.bankId ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
+        <span class="min-w-0"><span class="block font-medium truncate">${esc(b.name)}</span><span class="block text-sm opacity-60">${b.qs.length} question${b.qs.length === 1 ? '' : 's'} · added ${fmtDate(b.added)}</span></span></label>
+        <button data-gbdel="${b.id}" aria-label="Delete question bank" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button></div>`).join('')}
+      ${banks.length ? '' : '<p class="text-sm opacity-70">No question banks yet.</p>'}
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button id="gbup" class="${btnGhost} !py-2">${icon.upload} Upload question bank</button>
+        <input type="file" id="gbfile" accept=".txt,.csv,.tsv,.json,text/plain,text/csv,application/json" class="hidden">
+      </div>
+      <details class="text-sm rounded-xl bg-black/5 dark:bg-white/5 p-3"><summary class="cursor-pointer font-medium">File format</summary>
+        <p class="mt-2 opacity-80">A .txt file with one question per block and a blank line between questions. The first line is the question, then the choices. Put * in front of the right answer:</p>
+        <pre class="mt-2 p-2 rounded-lg bg-white dark:bg-[#16211d] overflow-auto text-xs">What is the powerhouse of the cell?
+*Mitochondria
+Nucleus
+Ribosome
+Golgi body
+
+Which gas do plants take in?
+*Carbon dioxide
+Oxygen
+Nitrogen</pre>
+        <p class="mt-2 opacity-80">Also accepted: a spreadsheet saved as .csv (or tab-separated text) with the question, the right answer, then wrong answers in each row, or JSON like <code>[{"question": "…", "answer": "…", "wrong": ["…"]}]</code>. If a question has no wrong answers, the right answers of other questions are used. Question banks are saved on this device only (not synced).</p>
+      </details></div>` : ''}` : ''}
+    <div class="${g.game === 'mines' && g.src === 'bank' ? 'hidden' : ''}">
+    <div class="flex flex-wrap items-center gap-2 mt-6 mb-3">
+      <p class="font-medium mr-auto">Decks</p>
+      <button id="gall" class="${btnGhost} !py-1.5">Select all</button>
+      <button id="gnone" class="${btnGhost} !py-1.5">Clear</button>
+    </div>
+    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
+      <input type="checkbox" data-gdeck="${d.id}" ${g.picked.includes(d.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
+      <span class="min-w-0 flex-1"><span class="block font-medium truncate">${esc(d.title)}</span>
+      <span class="block text-sm opacity-60">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></span></label>`).join('')}</div></div>
+    <p id="ginfo" class="text-sm opacity-70 mt-4 min-h-[1.25rem]"></p>
+    <button id="ggo" class="${btnPrimary} mt-3 !px-8 !py-3 text-lg disabled:opacity-40 disabled:pointer-events-none">${icon.play} Play</button>
+  </div>`;
+  const savePrefs = () => { try { localStorage.setItem(GKEY, JSON.stringify({ game: g.game, mode: g.mode, src: g.src, bankId: g.bankId })); } catch (e) {} };
+  $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { g.game = b.dataset.game; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gmode]').forEach(b => b.onclick = () => { g.mode = b.dataset.gmode; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gsrc]').forEach(b => b.onclick = () => { g.src = b.dataset.gsrc; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gbank]').forEach(b => b.onchange = () => { g.bankId = b.dataset.gbank; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gbdel]').forEach(b => b.onclick = async () => {
+    const bk = banks.find(x => x.id === b.dataset.gbdel);
+    if (!bk || !(await dialog({ title: 'Delete question bank?', message: `“${bk.name}” will be removed from this device.`, ok: 'Delete', danger: true }))) return;
+    saveQBanks(loadQBanks().filter(x => x.id !== bk.id)); renderGames();
+  });
+  const gbf = document.getElementById('gbfile');
+  if (gbf) {
+    document.getElementById('gbup').onclick = () => gbf.click();
+    gbf.onchange = async () => {
+      const f = gbf.files[0]; gbf.value = '';
+      if (!f) return;
+      if (f.size > 2 * 1048576) return alert('That file is too big for a question bank (over 2 MB).');
+      let qs;
+      try { qs = parseQBank(await readText(f), f.name); } catch (e) { return alert(e.message); }
+      const bk = { id: uid(), name: f.name.replace(/\.[^.]+$/, '') || 'Question bank', added: Date.now(), qs };
+      if (!saveQBanks([...loadQBanks(), bk])) return alert("This browser's storage is full, so the question bank couldn't be saved.");
+      g.bankId = bk.id; savePrefs();
+      const usable = msBankFromQB(bk).length;
+      notify(`Added “${bk.name}”: ${qs.length} question${qs.length === 1 ? '' : 's'}` + (usable < qs.length ? `, ${qs.length - usable} without any wrong answers to offer.` : '.'));
+      renderGames();
+    };
+  }
+  const boxes = [...$app.querySelectorAll('[data-gdeck]')];
+  const check = () => {
+    const m = mixDeck(g.picked, g.folderId);
+    if (g.game === 'match') {
+      const n = matchCards(m).length;
+      return { ok: n >= 2, msg: n >= 2 ? `${n} cards can be matched.` : 'Match needs at least 2 cards with different terms and definitions.' };
+    }
+    const fromBank = g.src === 'bank', n = fromBank ? bankQs().length : msBank(m).length;
+    if (fromBank && !g.bankId) return { ok: false, msg: 'Upload a question bank to play.' };
+    return { ok: fromBank ? n >= 1 : n >= 2, msg: fromBank && !n ? 'This question bank has no usable questions.' : !fromBank && n < 2 ? 'Minesweeper needs at least 2 cards with different answers.'
+      : `${n} question${n === 1 ? '' : 's'} in the bank` + (n < 4 ? '. With fewer than 4 different answers some questions have fewer choices.' : n < 15 ? '. Questions will repeat once the bank runs out.' : '.') };
+  };
+  const update = () => {
+    g.picked = boxes.filter(b => b.checked).map(b => b.dataset.gdeck);
+    const c = check();
+    const noDecks = g.game === 'mines' && g.src === 'bank';
+    document.getElementById('ginfo').textContent = noDecks ? c.msg : g.picked.length ? `${g.picked.length} deck${g.picked.length === 1 ? '' : 's'} selected · ${c.msg}` : 'No decks selected yet.';
+    document.getElementById('ggo').disabled = (!noDecks && !g.picked.length) || !c.ok;
+  };
+  boxes.forEach(b => b.onchange = update);
+  document.getElementById('gall').onclick = () => { boxes.forEach(b => b.checked = true); update(); };
+  document.getElementById('gnone').onclick = () => { boxes.forEach(b => b.checked = false); update(); };
+  document.getElementById('ggo').onclick = () => {
+    if (!check().ok) return;
+    const m = mixDeck(g.picked, g.folderId);
+    if (g.game === 'match') return startMatch(m);
+    playMines(m, g.mode, g.src === 'bank' ? g.bankId : null);
+  };
+  $app.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => go('dashboard'));
+  update();
+}
+
+/* --- Minesweeper --- */
+const msNb = i => {                                   // indexes of the up-to-8 neighbours of tile i
+  const r = Math.floor(i / MS_N), c = i % MS_N, out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < MS_N && cc >= 0 && cc < MS_N) out.push(rr * MS_N + cc);
+  }
+  return out;
+};
+function playMines(deck, mode, bankId = null) {
+  if (ms) clearInterval(ms.timerId);
+  const cells = Array.from({ length: MS_N * MS_N }, () => ({ mine: false, n: 0, open: false, flag: false, unknown: false, defused: false, boom: false }));
+  shuffleArr(cells.map((c, i) => i)).slice(0, MS_MINES).forEach(i => cells[i].mine = true);
+  cells.forEach((c, i) => c.n = msNb(i).filter(j => cells[j].mine).length);
+  const qb = bankId && loadQBanks().find(b => b.id === bankId);
+  ms = { stage: 'play', mode, deck, bankId: qb ? bankId : null, bank: qb ? msBankFromQB(qb) : msBank(deck), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
+    startedAt: Date.now(), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
+  // Free start: a random safe tile, an empty (0) one when there is one, so the game opens with an area
+  const safe = cells.map((c, i) => i).filter(i => !cells[i].mine), zeros = safe.filter(i => !cells[i].n);
+  const pool = zeros.length ? zeros : safe;
+  msOpen(pool[Math.floor(Math.random() * pool.length)]);
+  go('games');
+  const g = ms;
+  g.timerId = setInterval(() => {
+    if (view !== 'games' || ms !== g || g.stage !== 'play') return clearInterval(g.timerId);
+    const el = document.getElementById('mstime'); if (el) el.textContent = fmtMS(msElapsed(g));
+  }, 250);
+}
+const msElapsed = g => Math.floor(((g.endedAt || Date.now()) - g.startedAt) / 1000);
+// Flip tile i normally; an empty (0) tile also opens its neighbours (flags and flipped tiles are left alone)
+function msOpen(i) {
+  const cells = ms.cells, todo = [i];
+  while (todo.length) {
+    const k = todo.pop(), c = cells[k];
+    if (c.open || c.flag || c.mine) continue;
+    c.open = true;
+    if (!c.n) msNb(k).forEach(j => { if (!cells[j].open && !cells[j].flag) todo.push(j); });
+  }
+}
+// Next question: drawn from a shuffled bag; every question is used once before any repeats,
+// and a refilled bag never starts with the question just asked
+function msNextQ() {
+  const g = ms;
+  if (!g.bag.length) {
+    g.bag = shuffleArr(g.bank);
+    if (g.bag.length > 1 && g.bag[g.bag.length - 1] === g.lastQ) g.bag.unshift(g.bag.pop());
+  }
+  const q = g.bag.pop(); g.lastQ = q;
+  return { prompt: q.prompt, answer: q.answer, options: shuffleArr([q.answer, ...shuffleArr(q.wrongPool).slice(0, 3)]) };
+}
+/* Question pop-up. It cannot be closed: no close button, Esc and clicks
+   outside do nothing. Resolves true/false after showing the right answer. */
+function msAsk({ title, sub }) {
+  return new Promise(resolve => {
+    const q = msNextQ(), g = ms;
+    const wrap = document.createElement('div');
+    wrap.id = 'msq';
+    wrap.className = 'fixed inset-0 z-[60] bg-black/55 flex items-end sm:items-center justify-center sm:p-4';
+    wrap.innerHTML = `
+      <div role="dialog" aria-modal="true" aria-labelledby="msq-t" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <h2 id="msq-t" class="text-lg font-bold">${esc(title)}</h2>
+          ${g.mode === 'hard' ? `<span class="shrink-0 text-lg" aria-label="${g.hearts} hearts left">${msHeartsHTML(g)}</span>` : ''}
+        </div>
+        ${sub ? `<p class="text-sm opacity-70 mt-1">${esc(sub)}</p>` : ''}
+        <div class="rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 mt-4">
+          <p class="text-xs opacity-50 mb-1">${g.bankId ? 'Question' : sideName(first)}</p>
+          <p class="text-xl font-bold break-words">${esc(q.prompt)}</p>
+        </div>
+        <div class="space-y-2 mt-4">${q.options.map((o, k) => `<button data-msopt="${k}" class="w-full text-left px-4 py-3 rounded-xl border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#16211d] hover:border-brand dark:hover:border-brand-light transition break-words"><span class="opacity-50 mr-2">${k + 1}</span>${esc(o)}</button>`).join('')}</div>
+        <p id="msq-r" class="font-medium mt-4 min-h-[1.5rem]" role="status"></p>
+      </div>`;
+    document.body.appendChild(wrap);
+    let answered = false;
+    const pick = k => {
+      if (answered) return;                           // one answer only (no double clicks)
+      answered = true;
+      const right = q.options[k] === q.answer;
+      wrap.querySelectorAll('[data-msopt]').forEach((b, j) => {
+        b.disabled = true;
+        b.className = b.className.replace(/border-black\/15 dark:border-white\/15|hover:\S+/g, '') + (q.options[j] === q.answer ? ' border-emerald-500 bg-emerald-500/15' : j === k ? ' border-red-500 bg-red-500/15' : ' opacity-50');
+      });
+      const r = wrap.querySelector('#msq-r');
+      r.textContent = right ? 'Correct!' : 'Not quite. The right answer is highlighted.';
+      r.className += right ? ' text-emerald-600 dark:text-emerald-400' : ' text-red-600 dark:text-red-400';
+      setTimeout(() => { done(); resolve(right); }, right ? 800 : 1800);
+    };
+    const onKey = e => {                              // 1-4 answers; nothing else gets through (Esc can't close it)
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= q.options.length) { e.preventDefault(); pick(n - 1); }
+    };
+    const done = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); };
+    g.closeAsk = () => { if (!answered) { answered = true; done(); resolve(null); } };   // only used when the game is left
+    document.addEventListener('keydown', onKey, true);
+    wrap.querySelectorAll('[data-msopt]').forEach(b => b.onclick = () => pick(+b.dataset.msopt));
+    wrap.addEventListener('contextmenu', e => e.preventDefault());
+    setTimeout(() => wrap.querySelector('[data-msopt]').focus());
+  });
+}
+const msHeartsHTML = g => '❤️'.repeat(g.hearts) + '🤍'.repeat(MS_HEARTS - g.hearts);
+const msFlags = g => g.cells.filter(c => c.flag).length;
+const msFound = g => g.cells.filter(c => c.mine && c.open).length;   // defused (Normal) or flipped (Hardcore) mines
+function msEnd(won) {
+  const g = ms;
+  g.stage = won ? 'won' : 'lost'; g.endedAt = Date.now(); g.target = null; g.msg = ''; clearInterval(g.timerId);
+  if (!won) g.cells.forEach(c => { if (c.mine && !c.open && !c.flag) c.show = true; });   // show where the mines were
+  if (won) g.cells.forEach(c => { if (c.mine && !c.open) c.flag = true; });
+  renderMines();
+}
+function msCheckWin() {                               // Normal: wins on its own when the board is solved
+  const g = ms;
+  if (g.stage !== 'play' || g.mode !== 'normal') return;
+  if (g.cells.every(c => c.mine ? (c.flag || c.open) : c.open)) msEnd(true);
+}
+function msLoseHeart() {
+  ms.hearts--;
+  if (ms.hearts <= 0) { msEnd(false); return true; }
+  return false;
+}
+async function msFlip(i) {
+  const g = ms, c = g.cells[i];
+  if (g.stage !== 'play' || g.busy || c.open) return;
+  if (c.flag) {                                       // flagged tiles can't be flipped until unflagged
+    if (!g.flagHint) { g.flagHint = true; notify('That tile is flagged. Unflag it first (right-click, or press and hold).'); }
+    return;
+  }
+  g.busy = true; g.target = i; msPaint();
+  try {
+    if (g.mode === 'normal') {
+      if (!c.mine) { msOpen(i); return; }
+      c.boom = true; msPaint();
+      for (let k = 1; k <= 3; k++) {
+        const ok = await msAsk({ title: '💣 You flipped a mine!', sub: `Question ${k} of 3. Answer correctly to defuse it.${k === 3 ? ' This is your last chance.' : ''}` });
+        if (ok === null || ms !== g) return;           // game was left
+        if (ok) { c.open = true; c.defused = true; c.boom = false; return; }
+      }
+      msEnd(false);
+      return;
+    }
+    // Hardcore: every flip needs a question first
+    const ok = await msAsk({ title: 'Answer to flip this tile', sub: 'Wrong answer: a safe tile flips as “?” and a mine still goes off.' });
+    if (ok === null || ms !== g) return;
+    if (!c.mine) {
+      if (ok) msOpen(i); else { c.open = true; c.unknown = true; }
+      return;
+    }
+    c.boom = true; msPaint();
+    if (!ok && msLoseHeart()) return;
+    for (let k = 2; k <= 3; k++) {
+      const ok2 = await msAsk({ title: '💣 It was a mine!', sub: `Question ${k} of 3. Each wrong answer costs a heart.` });
+      if (ok2 === null || ms !== g) return;
+      if (!ok2 && msLoseHeart()) return;
+    }
+    c.open = true; c.boom = false;                     // the mine is now flipped and counts as found
+  } finally {
+    if (ms === g) {
+      g.busy = false; g.target = null;
+      if (g.stage === 'play') { msCheckWin(); if (g.stage === 'play') msPaint(); }
+    }
+  }
+}
+function msFlag(i) {
+  const g = ms, c = g.cells[i];
+  if (g.stage !== 'play' || g.busy || c.open) return;
+  if (!c.flag && g.mode === 'hard' && msFlags(g) >= MS_FLAGS) { notify(`All ${MS_FLAGS} flags are used. Remove a flag to place another one.`); return; }
+  c.flag = !c.flag; g.msg = '';
+  if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {}
+  msCheckWin();
+  if (g.stage === 'play') msPaint();
+}
+// Hardcore win: claimed with Check once 20 mines are flagged/flipped. Any wrong flag costs a heart.
+function msCheck() {
+  const g = ms;
+  if (g.stage !== 'play' || g.busy || g.mode !== 'hard' || msFlags(g) + msFound(g) !== MS_MINES) return;
+  const wrong = g.cells.some(c => c.flag && !c.mine);
+  if (!wrong) return msEnd(true);
+  if (msLoseHeart()) return;
+  g.msg = `At least one flag is on a safe tile. You lost a heart.`;
+  msPaint();
+}
+function msLeave() {
+  const g = ms;
+  if (g) { clearInterval(g.timerId); if (g.closeAsk) g.closeAsk(); }
+  ms = null;
+}
+
+const MS_NUM = ['', 'text-blue-600 dark:text-blue-400', 'text-green-700 dark:text-green-400', 'text-red-600 dark:text-red-400', 'text-indigo-700 dark:text-indigo-300',
+  'text-rose-800 dark:text-rose-300', 'text-teal-700 dark:text-teal-300', 'text-black dark:text-white', 'text-gray-500'];
+function msCellView(g, c) {
+  const over = g.stage !== 'play';
+  if (c.open && c.mine) return { t: c.defused ? '💣' : '💥', cls: c.defused ? 'bg-emerald-500/25' : 'bg-amber-500/25', label: c.defused ? 'defused mine' : 'flipped mine' };
+  if (c.open && c.unknown) return { t: '?', cls: 'bg-black/5 dark:bg-white/5 text-amber-600 dark:text-amber-400', label: 'flipped, number hidden' };
+  if (c.open) return { t: c.n || '', cls: 'bg-black/5 dark:bg-white/5 ' + MS_NUM[c.n], label: c.n ? c.n + ' mines nearby' : 'empty' };
+  if (c.boom) return { t: '💣', cls: 'bg-red-500/30 animate-pulse', label: 'mine' };
+  if (c.flag && over && g.stage === 'lost' && !c.mine) return { t: '❌', cls: 'bg-white dark:bg-[#22302b]', label: 'wrong flag' };
+  if (c.flag) return { t: '🚩', cls: 'bg-white dark:bg-[#22302b] shadow-sm', label: 'flagged' };
+  if (c.show) return { t: '💣', cls: 'bg-red-500/15', label: 'mine' };
+  return { t: '', cls: 'bg-white dark:bg-[#22302b] shadow-sm ' + (over ? '' : 'hover:bg-brand/15 dark:hover:bg-brand-light/20'), label: 'hidden' };
+}
+// Update the board and counters in place (no full re-render, so a press in progress isn't lost)
+function msPaint() {
+  const g = ms, board = document.getElementById('msboard');
+  if (!g || !board) return;
+  g.cells.forEach((c, i) => {
+    const b = board.children[i], v = msCellView(g, c);
+    const cls = 'mscell aspect-square flex items-center justify-center rounded-[3px] sm:rounded-md font-bold leading-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ' + v.cls + (g.target === i ? ' ring-2 ring-brand dark:ring-brand-light' : '');
+    if (b.className !== cls) b.className = cls;
+    if (b.textContent !== String(v.t)) b.textContent = v.t;
+    b.setAttribute('aria-label', `Row ${Math.floor(i / MS_N) + 1}, column ${i % MS_N + 1}: ${v.label}`);
+  });
+  const left = document.getElementById('msleft');
+  if (left) left.textContent = g.mode === 'hard' ? `🚩 ${msFlags(g)}/${MS_FLAGS}` : `💣 ${MS_MINES - msFlags(g) - msFound(g)}`;
+  const h = document.getElementById('mshearts'); if (h) h.textContent = msHeartsHTML(g);
+  const ck = document.getElementById('mscheck');
+  if (ck) {
+    const n = msFlags(g) + msFound(g);
+    ck.disabled = n !== MS_MINES || g.busy;
+    ck.title = n === MS_MINES ? 'Check your flags. A wrong flag costs a heart.' : `Flag ${MS_MINES} mines first (${n} so far)`;
+  }
+  const m = document.getElementById('msmsg'); if (m) m.textContent = g.msg || '';
+}
+
+function renderMines() {
+  const g = ms, hard = g.mode === 'hard', over = g.stage !== 'play';
+  $app.innerHTML = `<div class="max-w-xl mx-auto">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <button data-msback class="${btnGhost} !py-2">${icon.left} Games</button>
+      <span class="text-sm font-medium opacity-70">${hard ? 'Hardcore' : 'Normal'}</span>
+    </div>
+    <div class="flex items-center justify-between gap-3 mb-3 px-1">
+      <span id="msleft" class="font-bold tabular-nums" title="${hard ? 'Flags used' : 'Mines left to find'}"></span>
+      <span id="mstime" class="text-2xl font-bold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
+      ${hard ? `<span id="mshearts" class="text-lg" aria-label="Hearts left"></span>` : '<span class="w-10"></span>'}
+    </div>
+    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 mb-4">
+        <p class="text-2xl font-bold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 You cleared the board!' : '💥 Game over'}</p>
+        <p class="opacity-70 mt-1">Time ${fmtMS(msElapsed(g))}${hard ? ` · ${g.hearts} heart${g.hearts === 1 ? '' : 's'} left` : ''}</p>
+        <div class="flex flex-wrap justify-center gap-3 mt-4">
+          <button id="msagain" class="${btnPrimary}">Play again</button>
+          <button id="msdecks" class="${btnGhost}">Change game or decks</button>
+        </div></div>` : ''}
+    <div id="msboard" role="grid" aria-label="Minesweeper board" class="grid gap-[2px] sm:gap-1 p-1 sm:p-1.5 rounded-xl bg-black/10 dark:bg-white/10 text-[13px] sm:text-lg" style="grid-template-columns:repeat(${MS_N},minmax(0,1fr));touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">
+      ${g.cells.map((c, i) => `<button type="button" data-ms="${i}"></button>`).join('')}
+    </div>
+    ${hard && !over ? `<div class="flex items-center gap-3 mt-4"><button id="mscheck" class="${btnPrimary} disabled:opacity-40 disabled:pointer-events-none">Check flags</button><p id="msmsg" class="text-sm font-medium text-red-600 dark:text-red-400" role="status"></p></div>` : ''}
+    <p class="text-sm opacity-60 mt-4">${over ? '' : 'Click to flip · Right-click to flag · On a touchscreen, press and hold to flag. '}${hard ? `Every flip asks a question. ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check flags.` : `Flag every mine and flip every safe tile to win.`}</p>
+  </div>`;
+  msPaint();
+  const board = document.getElementById('msboard');
+  /* Input. Mouse: click flips, right-click (contextmenu) flags.
+     Touch/pen: a press held for MS_HOLD ms flags and swallows the click that
+     follows, so it never also flips; moving the finger cancels the hold. */
+  let hold = null, swallow = false, lastTouch = 0;
+  const cellOf = e => { const b = e.target.closest('[data-ms]'); return b ? +b.dataset.ms : -1; };
+  board.addEventListener('pointerdown', e => {
+    swallow = false;
+    if (e.pointerType === 'mouse') return;
+    lastTouch = Date.now();
+    const i = cellOf(e); if (i < 0) return;
+    clearTimeout(hold && hold.t);
+    hold = { i, x: e.clientX, y: e.clientY, t: setTimeout(() => { hold = null; swallow = true; msFlag(i); }, MS_HOLD) };
+  });
+  const cancel = () => { if (hold) { clearTimeout(hold.t); hold = null; } };
+  board.addEventListener('pointermove', e => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) cancel(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => board.addEventListener(t, cancel));
+  board.addEventListener('click', e => {
+    const i = cellOf(e);
+    if (swallow) { swallow = false; e.preventDefault(); return; }   // the click after a long press
+    if (i >= 0) msFlip(i);
+  });
+  board.addEventListener('contextmenu', e => {
+    e.preventDefault();                                // no browser/phone menu on the board
+    if (Date.now() - lastTouch < 1500) return;         // touch long-press is handled above
+    const i = cellOf(e); if (i >= 0) msFlag(i);
+  });
+  board.addEventListener('keydown', e => {             // keyboard: F flags the focused tile, arrows move
+    const i = cellOf(e); if (i < 0) return;
+    const k = e.key.toLowerCase();
+    if (k === 'f') { e.preventDefault(); msFlag(i); return; }
+    const d = { arrowleft: -1, arrowright: 1, arrowup: -MS_N, arrowdown: MS_N }[k];
+    if (d) { e.preventDefault(); const j = i + d; if (j >= 0 && j < MS_N * MS_N && !(Math.abs(d) === 1 && Math.floor(j / MS_N) !== Math.floor(i / MS_N))) board.children[j].focus(); }
+  });
+  const ck = document.getElementById('mscheck'); if (ck) ck.onclick = msCheck;
+  const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankId);
+  const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
+  $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
+    if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your board will be lost.', ok: 'Leave', danger: true }))) return;
+    msLeave(); renderGames();
+  });
 }
 
 /* ---------- Easter eggs ----------
