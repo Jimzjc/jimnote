@@ -2815,6 +2815,7 @@ function renderGames() {
       ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${g.bankIds.includes(b.id) ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#16211d]">
         <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"><input type="checkbox" data-gbank="${b.id}" ${g.bankIds.includes(b.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
         <span class="min-w-0"><span class="block font-medium truncate">${esc(b.name)}</span><span class="block text-sm opacity-60">${b.qs.length} question${b.qs.length === 1 ? '' : 's'} · added ${fmtDate(b.added)}</span></span></label>
+        <button data-gbren="${b.id}" aria-label="Rename question set" title="Rename" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
         <button data-gbdel="${b.id}" aria-label="Delete question set" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button></div>`).join('')}
       ${banks.length ? '' : '<p class="text-sm opacity-70">No question sets yet. Add one or more files of questions.</p>'}
       <div class="flex flex-wrap items-center gap-2 pt-1">
@@ -2856,6 +2857,15 @@ Nitrogen</pre>
   $app.querySelectorAll('[data-gbank]').forEach(b => b.onchange = () => setBanks(b.checked ? [...g.bankIds, b.dataset.gbank] : g.bankIds.filter(id => id !== b.dataset.gbank)));
   const gba = document.getElementById('gball'); if (gba) gba.onclick = () => setBanks(banks.map(b => b.id));
   const gbn = document.getElementById('gbnone'); if (gbn) gbn.onclick = () => setBanks([]);
+  $app.querySelectorAll('[data-gbren]').forEach(b => b.onclick = async () => {
+    const bk = banks.find(x => x.id === b.dataset.gbren); if (!bk) return;
+    const name = ((await askText('Rename question set', bk.name, 'Save', 'Set name')) || '').trim().slice(0, 100);
+    if (!name || name === bk.name) return;
+    const all = loadQBanks(), it = all.find(x => x.id === bk.id); if (!it) return;
+    it.name = name;
+    if (!saveQBanks(all)) return alert("This browser's storage is full, so the new name couldn't be saved.");
+    renderGames();
+  });
   $app.querySelectorAll('[data-gbdel]').forEach(b => b.onclick = async () => {
     const bk = banks.find(x => x.id === b.dataset.gbdel);
     if (!bk || !(await dialog({ title: 'Delete question set?', message: `“${bk.name}” will be removed from this device.`, ok: 'Delete', danger: true }))) return;
