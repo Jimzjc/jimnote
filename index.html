@@ -171,6 +171,9 @@ const isImgId = s => typeof s === 'string' && /^[\w-]{1,64}$/.test(s);
 const isImgData = s => typeof s === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,/.test(s)
   && !/[^A-Za-z0-9+/=]/.test(s.slice(s.indexOf(',') + 1));
 const imgSrc = id => (id && images.get(id)) || '';
+// Show pictures that arrive (from Sync) while a deck is open, without leaving the card
+let studyPaint = null;
+const repaintImages = () => { if (view === 'study' && studyPaint) studyPaint(); };
 const IDB = (() => {
   let p = null;
   const open = () => p || (p = new Promise((res, rej) => {
@@ -339,20 +342,43 @@ async function pushImages(cfg) {
 }
 
 async function pullImages(cfg) {
-  if (!cfg.imgGist || !cfg.owner || !/^[A-Za-z0-9-]+$/.test(cfg.owner)) return 0;
+  if (!cfg.imgGist) return 0;
   const missing = [...usedImageIds()].filter(id => !images.has(id));
+  if (!missing.length) return 0;
   const done = loadUp(cfg.imgGist);
-  let got = 0;
-  for (const id of missing) {
-    setMsg(`Downloading images… ${got} of ${missing.length}`);
+  const take = (id, t) => { t = (t || '').trim(); if (!isImgData(t)) return false; saveImage(id, t); done.add(id); return true; };
+  let got = 0, left = [];
+  // 1. Quick path: each picture's public raw link (no token needed)
+  if (cfg.owner && /^[A-Za-z0-9-]+$/.test(cfg.owner)) {
+    for (const id of missing) {
+      setMsg(`Downloading images… ${got} of ${missing.length}`);
+      try {
+        const res = await fetch(`https://gist.githubusercontent.com/${cfg.owner}/${cfg.imgGist}/raw/img_${id}.txt`, { cache: 'no-store' });
+        if (res.ok && take(id, await res.text())) { got++; continue; }
+      } catch (e) {}
+      left.push(id);
+    }
+  } else left = missing;
+  // 2. Anything that failed (blocked raw links on some phones/networks, a stale
+  //    copy, no owner name yet): ask the GitHub API for the image gist itself,
+  //    once per page load, and use its exact-version links
+  if (left.length && !pullImages.tried) {
+    pullImages.tried = true;
     try {
-      const res = await fetch(`https://gist.githubusercontent.com/${cfg.owner}/${cfg.imgGist}/raw/img_${id}.txt`, { cache: 'no-store' });
-      if (!res.ok) continue;                               // not uploaded yet: try again next sync
-      const t = (await res.text()).trim();
-      if (isImgData(t)) { saveImage(id, t); done.add(id); got++; }
+      const g = await gh('/gists/' + cfg.imgGist), files = g.files || {};
+      for (const id of left) {
+        const f = files['img_' + id + '.txt']; if (!f) continue;
+        setMsg(`Downloading images… ${got} of ${missing.length}`);
+        try {
+          if (!f.truncated && take(id, f.content)) { got++; continue; }
+          const res = await fetch(f.raw_url, { cache: 'no-store' });
+          if (res.ok && take(id, await res.text())) got++;
+        } catch (e) {}
+      }
     } catch (e) {}
   }
   saveUp(cfg.imgGist, done);
+  if (got) repaintImages();
   return got;
 }
 
@@ -1848,7 +1874,8 @@ let studyImg = (() => { try { return localStorage.getItem('deckly:studyimg') !==
 function renderStudy() {
   const total = studyDeck.cards.length;
   const hasImg = studyDeck.cards.some(c => c.image);
-  const cimg = `<img data-cimg alt="Card image" draggable="false" class="hidden shrink min-h-0 max-w-full max-h-[55%] object-contain rounded-xl mb-3 pointer-events-none">`;
+  const cimg = `<img data-cimg alt="Card image" draggable="false" class="hidden shrink min-h-0 max-w-full max-h-[55%] object-contain rounded-xl mb-3 pointer-events-none">
+    <span data-cmiss class="hidden text-xs opacity-60 mb-3 px-3 py-2 rounded-lg border border-dashed border-current">Picture not on this device yet. ${getSync() ? 'It will appear after Sync finishes.' : 'Turn on Sync (cloud button) or Restore a backup.'}</span>`;
   $app.innerHTML = `
     <div class="max-w-2xl mx-auto">
       <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
@@ -1912,6 +1939,8 @@ function renderStudy() {
   const paintImg = () => {                     // the picture appears on both faces while images are on
     const c = studyDeck.cards[idx], src = studyImg && c.image ? imgSrc(c.image) : '';
     card.querySelectorAll('[data-cimg]').forEach(im => { im.classList.toggle('hidden', !src); if (src) im.src = src; else im.removeAttribute('src'); });
+    const miss = studyImg && c.image && !src;      // the card has a picture this device doesn't have
+    card.querySelectorAll('[data-cmiss]').forEach(el => el.classList.toggle('hidden', !miss));
     const t = $('imgtoggle');
     if (t) {
       t.innerHTML = icon.image + (studyImg ? ' Hide images' : ' Show images');
@@ -1919,6 +1948,7 @@ function renderStudy() {
       t.title = c.image ? (imgSrc(c.image) ? 'This card has an image' : "This card's image hasn't synced to this device yet") : 'This card has no image';
     }
   };
+  studyPaint = paintImg;
   if ($('imgtoggle')) $('imgtoggle').onclick = () => {
     studyImg = !studyImg;
     try { localStorage.setItem('deckly:studyimg', studyImg ? '1' : '0'); } catch (e) {}
