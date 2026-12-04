@@ -2657,7 +2657,20 @@ function renderMatch() {
    flipped until unflagged; a 0 opens its neighbours (Hardcore: only after a
    right answer). The question pop-up can't be closed; leaving ends the game.
    Mouse: left click flips, right click flags. Touch: tap flips, press and
-   hold flags (without flipping, and without the phone's context menu). */
+   hold flags (without flipping, and without the phone's context menu).
+
+   Tower of Hanoi: move the whole tower to the third pole, one disk at a
+   time, never a bigger disk on a smaller one. Same question source, pop-up
+   and leaving rules as Minesweeper (it shares the `ms` slot, kind 'hanoi').
+   The move is picked first (pole, then pole), then the question is asked,
+   so right answers can't be saved up. Illegal moves are refused without a
+   question; tapping the picked pole again puts the disk back for free. Once
+   the question shows, the move can't be changed. No undo. Steps count only
+   moves that went through.
+     Normal: 4 disks. Up to 3 questions per move; a right answer moves the
+       disk, 3 wrong answers on one move end the game.
+     Hardcore: 5 disks, 5 hearts. 1 question per move; wrong = the disk
+       stays and a heart is lost. */
 const MS_N = 12, MS_MINES = 20, MS_FLAGS = 25, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
 let games = null;     // picker: {folderId, picked, game, mode}
 let ms = null;        // minesweeper game state
@@ -2670,7 +2683,7 @@ const gameDecks = fid => sortItems(decks.filter(d => (d.folderId || null) === fi
 function startGames(folderId) {
   const p = gamePrefs(), list = gameDecks(folderId);
   const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
-  games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: p.game === 'match' ? 'match' : 'mines', mode: p.mode === 'hard' ? 'hard' : 'normal',
+  games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: ['match', 'hanoi'].includes(p.game) ? p.game : 'mines', mode: p.mode === 'hard' ? 'hard' : 'normal',
     src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [] };
   ms = null;
   go('games');
@@ -2779,7 +2792,7 @@ function msBankFromQB(bank) {
 }
 
 function renderGames() {
-  if (ms && ms.stage !== 'pick') return renderMines();
+  if (ms && ms.stage !== 'pick') return ms.kind === 'hanoi' ? renderHanoi() : renderMines();
   const g = games;
   if (!g) return go('dashboard');
   const folder = folders.find(f => f.id === g.folderId), list = gameDecks(g.folderId), banks = loadQBanks();
@@ -2796,14 +2809,22 @@ function renderGames() {
     <p class="font-medium mb-2">Game</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-game', 'mines', g.game, '💣 Minesweeper', 'Clear the board. Hitting a mine means answering questions from your cards.')}
+      ${choice('data-game', 'hanoi', g.game, '🗼 Tower of Hanoi', 'Move the tower to the third pole. Every move needs a right answer.')}
       ${choice('data-game', 'match', g.game, '🧩 Match', 'Match terms with definitions as fast as you can.')}
     </div>
+    ${g.game === 'hanoi' ? `<p class="font-medium mt-6 mb-2">Mode</p>
+    <div class="grid sm:grid-cols-2 gap-3">
+      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${HN_DISKS.normal} disks. Every move asks a question and you get 3 tries. 3 wrong answers on one move ends the game.`)}
+      ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `${HN_DISKS.hard} disks and ${HN_HEARTS} hearts. Every move asks 1 question. A wrong answer costs a heart and the disk stays put.`)}
+    </div>
+    <p class="text-sm opacity-60 mt-3">Tap the pole to take a disk from, then the pole to put it on. A bigger disk can never go on a smaller one. Get the whole tower onto the third pole to win.</p>` : ''}
     ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${MS_N}×${MS_N} board, ${MS_MINES} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
       ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
     </div>
-    <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>
+    <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>` : ''}
+    ${g.game !== 'match' ? `
     <p class="font-medium mt-6 mb-2">Questions from</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-gsrc', 'cards', g.src, 'My cards', `Multiple choice made from the cards in the decks below. Questions show the ${sideName(first).toLowerCase()} (change this in a quiz's settings).`)}
@@ -2836,7 +2857,7 @@ Oxygen
 Nitrogen</pre>
         <p class="mt-2 opacity-80">Also accepted: a spreadsheet saved as .csv (or tab-separated text) with the question, the right answer, then wrong answers in each row, or JSON like <code>[{"question": "…", "answer": "…", "wrong": ["…"]}]</code>. If a question has no wrong answers, the right answers of other questions are used. Question sets are saved on this device only (not synced).</p>
       </details></div>` : ''}` : ''}
-    <div class="${g.game === 'mines' && g.src === 'bank' ? 'hidden' : ''}">
+    <div class="${g.game !== 'match' && g.src === 'bank' ? 'hidden' : ''}">
     <div class="flex flex-wrap items-center gap-2 mt-6 mb-3">
       <p class="font-medium mr-auto">Decks</p>
       <button id="gall" class="${btnGhost} !py-1.5">Select all</button>
@@ -2905,13 +2926,13 @@ Nitrogen</pre>
     const fromBank = g.src === 'bank', n = fromBank ? bankQs().length : msBank(m).length;
     if (fromBank && !banks.length) return { ok: false, msg: 'Add a question set to play.' };
     if (fromBank && !g.bankIds.length) return { ok: false, msg: 'Choose at least one question set.' };
-    return { ok: fromBank ? n >= 1 : n >= 2, msg: fromBank && !n ? 'These question sets have no usable questions.' : !fromBank && n < 2 ? 'Minesweeper needs at least 2 cards with different answers.'
+    return { ok: fromBank ? n >= 1 : n >= 2, msg: fromBank && !n ? 'These question sets have no usable questions.' : !fromBank && n < 2 ? (g.game === 'hanoi' ? 'Tower of Hanoi' : 'Minesweeper') + ' needs at least 2 cards with different answers.'
       : (fromBank ? `${g.bankIds.length} set${g.bankIds.length === 1 ? '' : 's'} · ` : '') + `${n} question${n === 1 ? '' : 's'} in the bank` + (n < 4 && !fromBank ? '. With fewer than 4 different answers some questions have fewer choices.' : n < 15 ? '. Questions will repeat once the bank runs out.' : '.') };
   };
   const update = () => {
     g.picked = boxes.filter(b => b.checked).map(b => b.dataset.gdeck);
     const c = check();
-    const noDecks = g.game === 'mines' && g.src === 'bank';
+    const noDecks = g.game !== 'match' && g.src === 'bank';
     document.getElementById('ginfo').textContent = noDecks ? c.msg : g.picked.length ? `${g.picked.length} deck${g.picked.length === 1 ? '' : 's'} selected · ${c.msg}` : 'No decks selected yet.';
     const off = (!noDecks && !g.picked.length) || !c.ok;
     ['ggo', 'ggo-top'].forEach(id => { const el = document.getElementById(id); el.disabled = off; el.title = off ? c.msg : ''; });
@@ -2923,6 +2944,7 @@ Nitrogen</pre>
     if (!check().ok) return;
     const m = mixDeck(g.picked, g.folderId);
     if (g.game === 'match') return startMatch(m);
+    if (g.game === 'hanoi') return playHanoi(m, g.mode, g.src === 'bank' ? g.bankIds : null);
     playMines(m, g.mode, g.src === 'bank' ? g.bankIds : null);
   };
   $app.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => go('dashboard'));
@@ -2939,14 +2961,18 @@ const msNb = i => {                                   // indexes of the up-to-8 
   }
   return out;
 };
+// The questions a game asks: the chosen uploaded question sets, else the cards
+function gameQuestions(deck, bankIds) {
+  const qbQs = bankIds && bankIds.length ? msBankFromQB(msMergeSets(bankIds)) : null;
+  const useQB = qbQs && qbQs.length > 0;            // (sets deleted since: fall back to the cards)
+  return { bankIds: useQB ? bankIds : null, bank: useQB ? qbQs : msBank(deck) };
+}
 function playMines(deck, mode, bankIds = null) {
   if (ms) clearInterval(ms.timerId);
   const cells = Array.from({ length: MS_N * MS_N }, () => ({ mine: false, n: 0, open: false, flag: false, unknown: false, defused: false, boom: false }));
   shuffleArr(cells.map((c, i) => i)).slice(0, MS_MINES).forEach(i => cells[i].mine = true);
   cells.forEach((c, i) => c.n = msNb(i).filter(j => cells[j].mine).length);
-  const qbQs = bankIds && bankIds.length ? msBankFromQB(msMergeSets(bankIds)) : null;
-  const useQB = qbQs && qbQs.length > 0;            // (sets deleted since: fall back to the cards)
-  ms = { stage: 'play', mode, deck, bankIds: useQB ? bankIds : null, bank: useQB ? qbQs : msBank(deck), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
+  ms = { kind: 'mines', stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
     startedAt: Date.now(), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
   // Free start: a random safe tile, an empty (0) one when there is one, so the game opens with an area
   const safe = cells.map((c, i) => i).filter(i => !cells[i].mine), zeros = safe.filter(i => !cells[i].n);
@@ -3041,7 +3067,7 @@ function msAsk({ title, sub, after = () => ({}) }) {
     setTimeout(() => wrap.querySelector('[data-msopt]').focus());
   });
 }
-const msHeartsHTML = g => '❤️'.repeat(g.hearts) + '🤍'.repeat(MS_HEARTS - g.hearts);
+const msHeartsHTML = g => '❤️'.repeat(g.hearts) + '🤍'.repeat((g.maxHearts || MS_HEARTS) - g.hearts);
 const msFlags = g => g.cells.filter(c => c.flag).length;
 const msFound = g => g.cells.filter(c => c.mine && c.open).length;   // defused (Normal) or flipped (Hardcore) mines
 function msEnd(won) {
@@ -3235,6 +3261,162 @@ function renderMines() {
   const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
   $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
     if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your board will be lost.', ok: 'Leave', danger: true }))) return;
+    msLeave(); renderGames();
+  });
+}
+
+/* --- Tower of Hanoi --- (rules at the top of Games) */
+const HN_DISKS = { normal: 4, hard: 5 }, HN_HEARTS = 5, HN_TRIES = 3;
+const HN_COLORS = ['#e11d48', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'];   // by disk size, smallest first
+function playHanoi(deck, mode, bankIds = null) {
+  if (ms) clearInterval(ms.timerId);
+  const n = HN_DISKS[mode] || HN_DISKS.normal;
+  ms = { kind: 'hanoi', stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null,
+    n, pegs: [Array.from({ length: n }, (_, k) => n - k), [], []],   // bottom to top; disk size 1 = smallest
+    sel: null, steps: 0, hearts: mode === 'hard' ? HN_HEARTS : 0, maxHearts: HN_HEARTS, busy: false,
+    startedAt: Date.now(), endedAt: 0, msg: '', timerId: 0 };
+  go('games');
+  const g = ms;
+  g.timerId = setInterval(() => {
+    if (view !== 'games' || ms !== g || g.stage !== 'play') return clearInterval(g.timerId);
+    const el = document.getElementById('mstime'); if (el) el.textContent = fmtMS(msElapsed(g));
+  }, 250);
+}
+const hnTop = (g, p) => g.pegs[p][g.pegs[p].length - 1] || 0;
+function hnEnd(won) {
+  const g = ms;
+  g.stage = won ? 'won' : 'lost'; g.endedAt = Date.now(); g.sel = null; g.target = null; g.msg = ''; clearInterval(g.timerId);
+  renderHanoi();
+}
+// Tap a pole: the first tap picks its top disk, the second tap (another pole) tries the move
+async function hnTap(p) {
+  const g = ms;
+  if (!g || g.kind !== 'hanoi' || g.stage !== 'play' || g.busy) return;
+  g.msg = '';
+  if (g.sel === null) {
+    if (!g.pegs[p].length) g.msg = 'That pole is empty. Pick a pole with a disk on it.';
+    else g.sel = p;
+    return hnPaint();
+  }
+  const from = g.sel;
+  if (from === p) { g.sel = null; return hnPaint(); }            // put the disk back: free
+  const d = hnTop(g, from), t = hnTop(g, p);
+  if (t && t < d) {                                             // illegal: refused before any question
+    g.msg = 'A bigger disk can’t go on a smaller one.';
+    g.sel = null;
+    return hnPaint();
+  }
+  g.busy = true; g.target = p; hnPaint();
+  const where = `pole ${from + 1} to pole ${p + 1}`;
+  let moved = false;
+  try {
+    if (g.mode === 'hard') {
+      const ok = await msAsk({ title: `Move the disk from ${where}`, sub: 'Answer correctly to make the move. A wrong answer costs a heart.',
+        after: right => right ? { note: 'The disk moves.' } : g.hearts <= 1 ? { note: 'You lost your last heart. Game over.' } : { note: 'You lose a heart and the disk stays where it was.' } });
+      if (ok === null || ms !== g) return;
+      if (ok) moved = true;
+      else { g.hearts--; if (g.hearts <= 0) return hnEnd(false); }
+    } else {
+      for (let k = 1; k <= HN_TRIES; k++) {
+        const ok = await msAsk({ title: `Move the disk from ${where}`, sub: `Question ${k} of ${HN_TRIES}. Answer correctly to make the move.${k === HN_TRIES ? ' This is your last chance.' : ''}`,
+          after: right => right ? { note: 'The disk moves.' } : k < HN_TRIES ? { note: `${HN_TRIES - k} ${HN_TRIES - k === 1 ? 'try' : 'tries'} left.`, more: true } : { note: 'That was your last chance. Game over.' } });
+        if (ok === null || ms !== g) return;
+        if (ok) { moved = true; break; }
+      }
+      if (!moved) return hnEnd(false);
+    }
+    if (moved) {
+      const d = hnTop(g, from), el = document.querySelector(`#hnboard [data-disk="${d}"]`), was = el && el.getBoundingClientRect();
+      g.pegs[p].push(g.pegs[from].pop()); g.steps++;
+      g.sel = null; g.target = null; hnPaint();
+      await hnSlide(d, was);
+      if (ms !== g) return;
+      if (g.pegs[2].length === g.n) return hnEnd(true);       // only the third pole wins
+    }
+  } finally {
+    if (ms === g) {
+      g.busy = false; g.target = null; g.sel = null;
+      if (g.stage === 'play') hnPaint();
+    }
+  }
+}
+// Animate disk d from where it was (rect) to where it is now: up, across, down
+function hnSlide(d, was) {
+  const el = document.querySelector(`#hnboard [data-disk="${d}"]`);
+  if (!el || !was || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  const now = el.getBoundingClientRect(), dx = was.left + was.width / 2 - now.left - now.width / 2, dy = was.top - now.top;
+  const g = ms, here = g.pegs.find(x => x.includes(d)) || [], tallest = Math.max(...g.pegs.map(x => x.length));
+  const up = Math.min(dy, -(tallest - here.length + 1) * 26);   // travel height: above every stack it passes
+  const t = (x, y) => ({ transform: `translate(${x}px, ${y}px)` });
+  const a = el.animate([t(dx, dy), t(dx, up), t(0, up), t(0, 0)], { duration: 520, easing: 'ease-in-out' });
+  el.style.position = 'relative'; el.style.zIndex = '2';
+  return a.finished.catch(() => {}).then(() => { el.style.zIndex = ''; });
+}
+// Draw the poles, disks and counters in place
+function hnPaint() {
+  const g = ms, board = document.getElementById('hnboard');
+  if (!g || !board) return;
+  const over = g.stage !== 'play', rowH = 26;
+  const focused = board.contains(document.activeElement) ? document.activeElement.dataset.hn : null;
+  board.innerHTML = g.pegs.map((peg, p) => {
+    const picked = g.sel === p, aim = g.target === p;
+    const disks = peg.map((d, k) => {
+      const lift = picked && k === peg.length - 1;
+      return `<div data-disk="${d}" class="rounded-md shadow-sm transition-transform" style="height:${rowH - 4}px;margin-top:4px;width:${28 + 72 * d / g.n}%;background:${HN_COLORS[d - 1]};${lift ? `transform:translateY(-${rowH}px)` : ''}" aria-hidden="true"></div>`;
+    }).reverse();
+    if (aim && g.sel !== null) {                                // hollow disk: where the picked disk will land
+      const d = hnTop(g, g.sel);
+      disks.unshift(`<div class="rounded-md border-2 border-dashed" style="height:${rowH - 4}px;margin-top:4px;width:${28 + 72 * d / g.n}%;border-color:${HN_COLORS[d - 1]};background:${HN_COLORS[d - 1]}22" aria-hidden="true"></div>`);
+    }
+    const label = `Pole ${p + 1}${p === 2 ? ' (goal)' : ''}: ${peg.length ? peg.length + ' disk' + (peg.length === 1 ? '' : 's') + ', top disk size ' + hnTop(g, p) : 'empty'}${picked ? ', disk picked up' : ''}`;
+    return `<button type="button" data-hn="${p}" aria-label="${label}" ${over ? 'disabled' : ''} class="relative flex flex-col items-center justify-end rounded-xl pb-2 px-1 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ${picked || aim ? 'bg-brand/15 dark:bg-brand-light/15 ring-2 ring-brand dark:ring-brand-light' : over ? '' : 'hover:bg-black/5 dark:hover:bg-white/5'}" ">
+      <div class="relative w-full flex flex-col items-center justify-end" style="height:${(g.n + 1.6) * rowH}px">
+        <div class="absolute left-1/2 -translate-x-1/2 bottom-0 w-2 h-full rounded-t bg-black/25 dark:bg-white/25"></div>
+        <div class="relative w-full flex flex-col items-center justify-end">${disks.join('')}</div></div>
+      <div class="relative w-full h-1.5 mt-1 rounded bg-black/30 dark:bg-white/30"></div>
+      <span class="relative text-xs mt-1 opacity-60">${p === 2 ? '🏁 Goal' : 'Pole ' + (p + 1)}</span></button>`;
+  }).join('');
+  if (focused != null && board.children[focused]) board.children[focused].focus();   // keep keyboard focus after redrawing
+  const st = document.getElementById('hnsteps'); if (st) st.textContent = `Steps ${g.steps}`;
+  const h = document.getElementById('mshearts'); if (h) h.textContent = msHeartsHTML(g);
+  const m = document.getElementById('msmsg'); if (m) m.textContent = g.msg || '';
+  const hint = document.getElementById('hnhint');
+  if (hint && !over) hint.textContent = g.sel === null ? 'Tap a pole to pick up its top disk.' : `Now tap the pole to move it to (or pole ${g.sel + 1} again to put it back).`;
+}
+function renderHanoi() {
+  const g = ms, hard = g.mode === 'hard', over = g.stage !== 'play', best = 2 ** g.n - 1;
+  $app.innerHTML = `<div class="max-w-xl mx-auto">
+    <div class="flex items-center justify-between gap-2 mb-3">
+      <button data-msback class="${btnGhost} !py-2">${icon.left} Games</button>
+      <span class="text-sm font-medium opacity-70">Tower of Hanoi · ${hard ? 'Hardcore' : 'Normal'}</span>
+    </div>
+    <div class="flex items-center justify-between gap-3 mb-3 px-1">
+      <span id="hnsteps" class="font-bold tabular-nums" title="Moves made (best possible: ${best})"></span>
+      <span id="mstime" class="text-2xl font-bold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
+      ${hard ? `<span id="mshearts" class="text-base sm:text-lg" aria-label="Hearts left"></span>` : '<span class="w-16"></span>'}
+    </div>
+    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 mb-4">
+        <p class="text-2xl font-bold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 Tower complete!' : '💥 Game over'}</p>
+        <p class="opacity-70 mt-1">${g.steps} step${g.steps === 1 ? '' : 's'} (best possible ${best}) · Time ${fmtMS(msElapsed(g))}${hard ? ` · ${g.hearts} heart${g.hearts === 1 ? '' : 's'} left` : ''}</p>
+        <div class="flex flex-wrap justify-center gap-3 mt-4">
+          <button id="msagain" class="${btnPrimary}">Play again</button>
+          <button id="msdecks" class="${btnGhost}">Change game or decks</button>
+        </div></div>` : ''}
+    <div id="hnboard" role="group" aria-label="Tower of Hanoi poles" class="grid grid-cols-3 gap-1 sm:gap-2 p-2 rounded-xl bg-black/5 dark:bg-white/5" style="touch-action:manipulation;-webkit-user-select:none;user-select:none"></div>
+    <p id="msmsg" class="text-sm font-medium text-red-600 dark:text-red-400 mt-3 min-h-[1.25rem]" role="status"></p>
+    <p id="hnhint" class="text-sm opacity-60 mt-1"></p>
+    <p class="text-sm opacity-60 mt-2">${hard ? `${g.n} disks · Every move asks 1 question · A wrong answer costs a heart.` : `${g.n} disks · Every move asks a question, 3 tries · 3 wrong answers on one move ends the game.`} Move the whole tower to the goal pole.</p>
+  </div>`;
+  hnPaint();
+  const board = document.getElementById('hnboard');
+  board.addEventListener('click', e => { const b = e.target.closest('[data-hn]'); if (b) hnTap(+b.dataset.hn); });
+  board.addEventListener('keydown', e => {               // 1, 2, 3 pick poles while a pole has focus
+    if (['1', '2', '3'].includes(e.key) && !document.getElementById('msq')) { e.preventDefault(); hnTap(+e.key - 1); }
+  });
+  const again = document.getElementById('msagain'); if (again) again.onclick = () => playHanoi(freshDeck(g.deck), g.mode, g.bankIds);
+  const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
+  $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
+    if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your tower will be lost.', ok: 'Leave', danger: true }))) return;
     msLeave(); renderGames();
   });
 }
