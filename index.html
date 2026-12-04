@@ -2670,7 +2670,8 @@ function renderMatch() {
      Normal: 4 disks. Up to 3 questions per move; a right answer moves the
        disk, 3 wrong answers on one move end the game.
      Hardcore: 5 disks, 5 hearts. 1 question per move; wrong = the disk
-       stays and a heart is lost. */
+       stays and a heart is lost.
+     Hardcore+: like Hardcore with 6 disks and 3 hearts. */
 const MS_N = 12, MS_MINES = 20, MS_FLAGS = 25, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
 let games = null;     // picker: {folderId, picked, game, mode}
 let ms = null;        // minesweeper game state
@@ -2683,7 +2684,7 @@ const gameDecks = fid => sortItems(decks.filter(d => (d.folderId || null) === fi
 function startGames(folderId) {
   const p = gamePrefs(), list = gameDecks(folderId);
   const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
-  games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: ['match', 'hanoi'].includes(p.game) ? p.game : 'mines', mode: p.mode === 'hard' ? 'hard' : 'normal',
+  games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: ['match', 'hanoi'].includes(p.game) ? p.game : 'mines', mode: ['hard', 'hardplus'].includes(p.mode) ? p.mode : 'normal',
     src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [] };
   ms = null;
   go('games');
@@ -2822,13 +2823,14 @@ function renderGames() {
     ${g.game === 'hanoi' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${HN_DISKS.normal} disks. Every move asks a question and you get 3 tries. 3 wrong answers on one move ends the game.`)}
-      ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `${HN_DISKS.hard} disks and ${HN_HEARTS} hearts. Every move asks 1 question. A wrong answer costs a heart and the disk stays put.`)}
+      ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `${HN_DISKS.hard} disks and ${HN_HEARTS.hard} hearts. Every move asks 1 question. A wrong answer costs a heart and the disk stays put.`)}
+      ${choice('data-gmode', 'hardplus', g.mode, 'Hardcore+', `${HN_DISKS.hardplus} disks and only ${HN_HEARTS.hardplus} hearts. Same rules as Hardcore.`)}
     </div>
     <p class="text-sm opacity-60 mt-3">Tap the pole to take a disk from, then the pole to put it on. A bigger disk can never go on a smaller one. Get the whole tower onto the third pole to win.</p>` : ''}
     ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${MS_N}×${MS_N} board, ${MS_MINES} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
-      ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
+      ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
     </div>
     <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>` : ''}
     ${g.game !== 'match' ? `
@@ -2952,7 +2954,7 @@ Nitrogen</pre>
     const m = mixDeck(g.picked, g.folderId);
     if (g.game === 'match') return startMatch(m);
     if (g.game === 'hanoi') return playHanoi(m, g.mode, g.src === 'bank' ? g.bankIds : null);
-    playMines(m, g.mode, g.src === 'bank' ? g.bankIds : null);
+    playMines(m, g.mode === 'hardplus' ? 'hard' : g.mode, g.src === 'bank' ? g.bankIds : null);
   };
   $app.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => go('dashboard'));
   update();
@@ -3028,7 +3030,7 @@ function msAsk({ title, sub, after = () => ({}) }) {
       <div role="dialog" aria-modal="true" aria-labelledby="msq-t" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
         <div class="flex items-start justify-between gap-3">
           <h2 id="msq-t" class="text-lg font-bold">${esc(title)}</h2>
-          ${g.mode === 'hard' ? `<span class="shrink-0 text-lg" aria-label="${g.hearts} hearts left">${msHeartsHTML(g)}</span>` : ''}
+          ${g.mode !== 'normal' ? `<span class="shrink-0 text-lg" aria-label="${g.hearts} hearts left">${msHeartsHTML(g)}</span>` : ''}
         </div>
         ${sub ? `<p class="text-sm opacity-70 mt-1">${esc(sub)}</p>` : ''}
         <div class="rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 mt-4">
@@ -3273,14 +3275,15 @@ function renderMines() {
 }
 
 /* --- Tower of Hanoi --- (rules at the top of Games) */
-const HN_DISKS = { normal: 4, hard: 5 }, HN_HEARTS = 5, HN_TRIES = 3;
-const HN_COLORS = ['#e11d48', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6'];   // by disk size, smallest first
+const HN_DISKS = { normal: 4, hard: 5, hardplus: 6 }, HN_HEARTS = { hard: 5, hardplus: 3 }, HN_TRIES = 3;
+const HN_MODE = { normal: 'Normal', hard: 'Hardcore', hardplus: 'Hardcore+' };
+const HN_COLORS = ['#e11d48', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#64748b'];   // by disk size, smallest first
 function playHanoi(deck, mode, bankIds = null) {
   if (ms) clearInterval(ms.timerId);
   const n = HN_DISKS[mode] || HN_DISKS.normal;
   ms = { kind: 'hanoi', stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null,
     n, pegs: [Array.from({ length: n }, (_, k) => n - k), [], []],   // bottom to top; disk size 1 = smallest
-    sel: null, steps: 0, hearts: mode === 'hard' ? HN_HEARTS : 0, maxHearts: HN_HEARTS, busy: false,
+    sel: null, steps: 0, hearts: HN_HEARTS[mode] || 0, maxHearts: HN_HEARTS[mode] || 0, busy: false,
     startedAt: Date.now(), endedAt: 0, msg: '', timerId: 0 };
   go('games');
   const g = ms;
@@ -3317,7 +3320,7 @@ async function hnTap(p) {
   const where = `pole ${from + 1} to pole ${p + 1}`;
   let moved = false;
   try {
-    if (g.mode === 'hard') {
+    if (g.mode !== 'normal') {             // Hardcore and Hardcore+: 1 question, wrong = lose a heart
       const ok = await msAsk({ title: `Move the disk from ${where}`, sub: 'Answer correctly to make the move. A wrong answer costs a heart.',
         after: right => right ? { note: 'The disk moves.' } : g.hearts <= 1 ? { note: 'You lost your last heart. Game over.' } : { note: 'You lose a heart and the disk stays where it was.' } });
       if (ok === null || ms !== g) return;
@@ -3391,11 +3394,11 @@ function hnPaint() {
   if (hint && !over) hint.textContent = g.sel === null ? 'Tap a pole to pick up its top disk.' : `Now tap the pole to move it to (or pole ${g.sel + 1} again to put it back).`;
 }
 function renderHanoi() {
-  const g = ms, hard = g.mode === 'hard', over = g.stage !== 'play', best = 2 ** g.n - 1;
+  const g = ms, hard = g.mode !== 'normal', over = g.stage !== 'play', best = 2 ** g.n - 1;
   $app.innerHTML = `<div class="max-w-xl mx-auto">
     <div class="flex items-center justify-between gap-2 mb-3">
       <button data-msback class="${btnGhost} !py-2">${icon.left} Games</button>
-      <span class="text-sm font-medium opacity-70">Tower of Hanoi · ${hard ? 'Hardcore' : 'Normal'}</span>
+      <span class="text-sm font-medium opacity-70">Tower of Hanoi · ${HN_MODE[g.mode]}</span>
     </div>
     <div class="flex items-center justify-between gap-3 mb-3 px-1">
       <span id="hnsteps" class="font-bold tabular-nums" title="Moves made (best possible: ${best})"></span>
