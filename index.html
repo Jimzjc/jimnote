@@ -2982,8 +2982,10 @@ function msNextQ() {
   return { prompt: q.prompt, answer: q.answer, options: shuffleArr([q.answer, ...shuffleArr(q.wrongPool).slice(0, 3)]) };
 }
 /* Question pop-up. It cannot be closed: no close button, Esc and clicks
-   outside do nothing. Resolves true/false after showing the right answer. */
-function msAsk({ title, sub }) {
+   outside do nothing. After an answer it shows the right answer and what
+   happens next (from after(right) -> {note, more}), and waits for the
+   player to press Next question / OK (or Enter). Resolves true/false. */
+function msAsk({ title, sub, after = () => ({}) }) {
   return new Promise(resolve => {
     const q = msNextQ(), g = ms;
     const wrap = document.createElement('div');
@@ -3002,6 +3004,7 @@ function msAsk({ title, sub }) {
         </div>
         <div class="space-y-2 mt-4">${q.options.map((o, k) => `<button data-msopt="${k}" class="w-full text-left px-4 py-3 rounded-xl border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#16211d] hover:border-brand dark:hover:border-brand-light transition break-words"><span class="opacity-50 mr-2">${k + 1}</span>${esc(o)}</button>`).join('')}</div>
         <p id="msq-r" class="font-medium mt-4 min-h-[1.5rem]" role="status"></p>
+        <div id="msq-n" class="hidden flex justify-end mt-3"><button id="msq-go" class="${btnPrimary}"></button></div>
       </div>`;
     document.body.appendChild(wrap);
     let answered = false;
@@ -3014,17 +3017,24 @@ function msAsk({ title, sub }) {
         b.className = b.className.replace(/border-black\/15 dark:border-white\/15|hover:\S+/g, '') + (q.options[j] === q.answer ? ' border-emerald-500 bg-emerald-500/15' : j === k ? ' border-red-500 bg-red-500/15' : ' opacity-50');
       });
       const r = wrap.querySelector('#msq-r');
-      r.textContent = right ? 'Correct!' : 'Not quite. The right answer is highlighted.';
+      const out = after(right) || {};
+      r.textContent = (right ? 'Correct!' : 'Not quite. The right answer is highlighted.') + (out.note ? ' ' + out.note : '');
       r.className += right ? ' text-emerald-600 dark:text-emerald-400' : ' text-red-600 dark:text-red-400';
-      setTimeout(() => { done(); resolve(right); }, right ? 800 : 1800);
+      const go = wrap.querySelector('#msq-go');
+      go.innerHTML = out.more ? `Next question ${icon.right}` : 'OK';
+      wrap.querySelector('#msq-n').classList.remove('hidden');
+      go.onclick = () => { if (closed) return; closed = true; done(); resolve(right); };
+      go.focus();
     };
+    let closed = false;
     const onKey = e => {                              // 1-4 answers; nothing else gets through (Esc can't close it)
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
+      if (answered) return;                          // after answering, Enter/Space press the focused Next/OK button
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= q.options.length) { e.preventDefault(); pick(n - 1); }
     };
     const done = () => { wrap.remove(); document.removeEventListener('keydown', onKey, true); };
-    g.closeAsk = () => { if (!answered) { answered = true; done(); resolve(null); } };   // only used when the game is left
+    g.closeAsk = () => { if (!closed) { answered = closed = true; done(); resolve(null); } };   // only used when the game is left
     document.addEventListener('keydown', onKey, true);
     wrap.querySelectorAll('[data-msopt]').forEach(b => b.onclick = () => pick(+b.dataset.msopt));
     wrap.addEventListener('contextmenu', e => e.preventDefault());
@@ -3064,7 +3074,8 @@ async function msFlip(i) {
       if (!c.mine) { msOpen(i); return; }
       c.boom = true; msPaint();
       for (let k = 1; k <= 3; k++) {
-        const ok = await msAsk({ title: '💣 You flipped a mine!', sub: `Question ${k} of 3. Answer correctly to defuse it.${k === 3 ? ' This is your last chance.' : ''}` });
+        const ok = await msAsk({ title: '💣 You flipped a mine!', sub: `Question ${k} of 3. Answer correctly to defuse it.${k === 3 ? ' This is your last chance.' : ''}`,
+          after: right => right ? { note: 'The mine is defused.' } : k < 3 ? { note: `${3 - k} ${3 - k === 1 ? 'try' : 'tries'} left.`, more: true } : { note: 'That was your last chance. Game over.' } });
         if (ok === null || ms !== g) return;           // game was left
         if (ok) { c.open = true; c.defused = true; c.boom = false; return; }
       }
@@ -3072,7 +3083,10 @@ async function msFlip(i) {
       return;
     }
     // Hardcore: every flip needs a question first
-    const ok = await msAsk({ title: 'Answer to flip this tile', sub: 'Wrong answer: a safe tile flips as “?” and a mine still goes off.' });
+    const ok = await msAsk({ title: 'Answer to flip this tile', sub: 'Wrong answer: a safe tile flips as “?” and a mine still goes off.',
+      after: right => !c.mine ? { note: right ? 'The tile flips.' : 'The tile flips as “?”.' }
+        : !right && g.hearts <= 1 ? { note: 'It was a mine, and you lost your last heart. Game over.' }
+        : { note: (right ? 'But it was a mine! ' : 'It was a mine! You lose a heart. ') + '2 more questions.', more: true } });
     if (ok === null || ms !== g) return;
     if (!c.mine) {
       if (ok) msOpen(i); else { c.open = true; c.unknown = true; }
@@ -3081,7 +3095,9 @@ async function msFlip(i) {
     c.boom = true; msPaint();
     if (!ok && msLoseHeart()) return;
     for (let k = 2; k <= 3; k++) {
-      const ok2 = await msAsk({ title: '💣 It was a mine!', sub: `Question ${k} of 3. Each wrong answer costs a heart.` });
+      const ok2 = await msAsk({ title: '💣 It was a mine!', sub: `Question ${k} of 3. Each wrong answer costs a heart.`,
+        after: right => !right && g.hearts <= 1 ? { note: 'You lost your last heart. Game over.' }
+          : { note: (right ? '' : 'You lose a heart. ') + (k < 3 ? '1 more question.' : 'The mine is flipped and counts as found.'), more: k < 3 } });
       if (ok2 === null || ms !== g) return;
       if (!ok2 && msLoseHeart()) return;
     }
