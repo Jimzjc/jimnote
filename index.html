@@ -3085,6 +3085,20 @@ function msEnd(won) {
   if (!won) g.cells.forEach(c => { if (c.mine && !c.open && !c.flag) c.show = true; });   // show where the mines were
   if (won) g.cells.forEach(c => { if (c.mine && !c.open) c.flag = true; });
   renderMines();
+  if (won) { msWave(); setTimeout(() => { if (ms && ms.stage === 'won') partyShower(); }, 700); }   // the shower starts once the wave is under way
+}
+// Win: a wave rolls diagonally across the board, from the top-left corner
+function msWave() {
+  const board = document.getElementById('msboard');
+  if (!board || !board.animate || reducedMotion()) return;
+  [...board.children].forEach((b, i) => {
+    const r = Math.floor(i / MS_N), c = i % MS_N;
+    b.animate([
+      { transform: 'none', filter: 'none' },
+      { transform: 'translateY(-5px) scale(1.18)', filter: 'brightness(1.15)', backgroundColor: '#2dd4bf', offset: .4 },
+      { transform: 'none', filter: 'none' }
+    ], { duration: 650, delay: (r + c) * 45, easing: 'ease-in-out' });
+  });
 }
 function msCheckWin() {                               // Normal: wins on its own when the board is solved
   const g = ms;
@@ -3297,6 +3311,7 @@ function hnEnd(won) {
   const g = ms;
   g.stage = won ? 'won' : 'lost'; g.endedAt = Date.now(); g.sel = null; g.target = null; g.msg = ''; clearInterval(g.timerId);
   renderHanoi();
+  if (won) partyShower(); else hnBurst();
 }
 // Tap a pole: the first tap picks its top disk, the second tap (another pole) tries the move
 async function hnTap(p) {
@@ -3350,10 +3365,23 @@ async function hnTap(p) {
     }
   }
 }
+// Game over: every disk bursts into stars and is gone
+function hnBurst() {
+  const g = ms, els = [...document.querySelectorAll('#hnboard [data-disk]')];
+  g.burst = true;
+  const gone = el => { el.style.visibility = 'hidden'; };
+  if (reducedMotion()) return els.forEach(gone);
+  els.forEach((el, i) => {
+    const delay = i * 90;
+    setTimeout(() => { if (ms === g && el.isConnected) emojiBurst(el.getBoundingClientRect(), ['✨', '⭐'], 14); }, delay);
+    el.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.25)', opacity: 1, offset: .5 }, { transform: 'scale(.2)', opacity: 0 }],
+      { duration: 380, delay, easing: 'ease-in' }).onfinish = () => gone(el);
+  });
+}
 // Animate disk d from where it was (rect) to where it is now: up, across, down
 function hnSlide(d, was) {
   const el = document.querySelector(`#hnboard [data-disk="${d}"]`);
-  if (!el || !was || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  if (!el || !was || !el.animate || reducedMotion()) return Promise.resolve();
   const now = el.getBoundingClientRect(), dx = was.left + was.width / 2 - now.left - now.width / 2, dy = was.top - now.top;
   const g = ms, here = g.pegs.find(x => x.includes(d)) || [], tallest = Math.max(...g.pegs.map(x => x.length));
   const up = Math.min(dy, -(tallest - here.length + 1) * 26);   // travel height: above every stack it passes
@@ -3372,7 +3400,7 @@ function hnPaint() {
     const picked = g.sel === p, aim = g.target === p;
     const disks = peg.map((d, k) => {
       const lift = picked && k === peg.length - 1;
-      return `<div data-disk="${d}" class="rounded-md shadow-sm transition-transform" style="height:${rowH - 4}px;margin-top:4px;width:${28 + 72 * d / g.n}%;background:${HN_COLORS[d - 1]};${lift ? `transform:translateY(-${rowH}px)` : ''}" aria-hidden="true"></div>`;
+      return `<div data-disk="${d}" class="rounded-md shadow-sm transition-transform" style="${g.burst ? 'visibility:hidden;' : ''}height:${rowH - 4}px;margin-top:4px;width:${28 + 72 * d / g.n}%;background:${HN_COLORS[d - 1]};${lift ? `transform:translateY(-${rowH}px)` : ''}" aria-hidden="true"></div>`;
     }).reverse();
     if (aim && g.sel !== null) {                                // hollow disk: where the picked disk will land
       const d = hnTop(g, g.sel);
@@ -3491,6 +3519,37 @@ function flipWave() {
   });
 }
 
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 🎉 falling from the top of the page (game wins)
+function partyShower() {
+  if (reducedMotion()) return;
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('span'), size = 18 + Math.random() * 18;
+    el.textContent = '🎉';
+    el.style.cssText = `position:fixed;top:-50px;left:${Math.random() * 100}vw;font-size:${size}px;line-height:1;pointer-events:none;z-index:80`;
+    document.body.appendChild(el);
+    const drift = (Math.random() - .5) * 200, rot = (Math.random() - .5) * 720;
+    el.animate([{ transform: 'translate(0,0) rotate(0deg)' }, { transform: `translate(${drift}px, ${innerHeight + 100}px) rotate(${rot}deg)` }],
+      { duration: 2400 + Math.random() * 2000, delay: Math.random() * 1200, easing: 'cubic-bezier(.3,.3,.6,1)', fill: 'backwards' }).onfinish = () => el.remove();
+  }
+}
+// Emoji flying out of a spot on the page, like starBurst
+function emojiBurst(r, chars, n = 16) {
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('span'), size = 12 + Math.random() * 14;
+    s.textContent = chars[i % chars.length];
+    s.style.cssText = `position:fixed;left:${cx + (Math.random() - .5) * r.width * .8}px;top:${cy}px;font-size:${size}px;line-height:1;pointer-events:none;z-index:80`;
+    document.body.appendChild(s);
+    const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 90;
+    const dx = Math.cos(a) * d, dy = Math.sin(a) * d - 30, spin = (Math.random() - .5) * 540;
+    s.animate([
+      { transform: 'translate(-50%,-50%) scale(.3) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1) rotate(${spin / 2}deg)`, opacity: 1, offset: .45 },
+      { transform: `translate(calc(-50% + ${dx * 1.25}px), calc(-50% + ${dy + 120}px)) scale(.7) rotate(${spin}deg)`, opacity: 0 }
+    ], { duration: 1000 + Math.random() * 600, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => s.remove();
+  }
+}
 function cardConfetti() {
   const colors = ['#0f766e', '#2dd4bf', '#f59e0b', '#10b981', '#f472b6', '#a78bfa'];
   for (let i = 0; i < 70; i++) {
