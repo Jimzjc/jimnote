@@ -766,7 +766,7 @@ async function restoreRun(file) {
 
 function deckCard(d) {
   const ni = d.cards.filter(c => c.image).length;
-  return `<article class="rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition">
+  return `<article class="min-w-0 rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition">
     <h3 class="text-lg font-bold truncate">${esc(d.title)}</h3>
     <p class="text-sm opacity-60 mt-1">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${ni ? ` · ${ni} image${ni === 1 ? '' : 's'}` : ''}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</p>
     <div class="mt-5 flex flex-wrap items-center gap-2">
@@ -782,7 +782,7 @@ function deckCard(d) {
 
 function folderCard(f) {
   const n = decks.filter(d => d.folderId === f.id).length;
-  return `<div data-open="${f.id}" tabindex="0" role="link" class="cursor-pointer rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 flex items-center gap-3 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+  return `<div data-open="${f.id}" tabindex="0" role="link" class="min-w-0 cursor-pointer rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 flex items-center gap-3 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
     <span class="text-brand dark:text-brand-light">${icon.folder}</span>
     <div class="min-w-0 flex-1">
       <h3 class="font-bold truncate">${esc(f.name)}</h3>
@@ -832,8 +832,8 @@ function renderDashboard() {
     </div>
     <input type="file" id="restorefile" accept=".json,application/json" class="hidden">
     ${decks.length ? `<p class="text-xs opacity-60 -mt-3 mb-5">Clearing browser data deletes your decks. Last backup: ${lastBackup() ? fmtDate(lastBackup()) : 'never'}.</p>` : ''}
-    ${folderList.length ? `<div class="grid gap-3 sm:grid-cols-2 mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
-    ${deckList.length ? `<div class="grid gap-4 sm:grid-cols-2">${deckList.map(deckCard).join('')}</div>` : ''}
+    ${folderList.length ? `<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
+    ${deckList.length ? `<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">${deckList.map(deckCard).join('')}</div>` : ''}
     ${empty ? `<div class="text-center py-20 rounded-2xl border-2 border-dashed border-black/15 dark:border-white/15">
         <p class="text-lg font-medium">${folder ? 'This folder is empty' : 'No decks yet'}</p>
         <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}`;
@@ -938,7 +938,7 @@ function openImport(onDone) {
         <button id="imp-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <textarea id="imp-text" rows="7" class="${input} font-mono text-sm" placeholder="Word 1&#9;Definition 1&#10;Word 2&#9;Definition 2&#10;Word 3&#9;Definition 3"></textarea>
-      <div class="grid sm:grid-cols-2 gap-4 mt-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
         <fieldset><legend class="font-bold mb-1">Between term and definition</legend>
           ${radio('td', 'tab', 'Tab', true)}${radio('td', 'comma', 'Comma')}${custom('td', 'td-custom')}</fieldset>
         <fieldset><legend class="font-bold mb-1">Between cards</legend>
@@ -1004,7 +1004,7 @@ function imgPrevHTML(id) {
 }
 function rowHTML(t = '', df = '', starred = false, img = '') {
   return `<div ${starred ? 'data-star="1" ' : ''}data-img="${esc(img || '')}" class="row grid grid-cols-[1fr_auto_auto] gap-2 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10">
-    <div class="grid sm:grid-cols-2 gap-2">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <input class="${input} term" placeholder="Term" value="${esc(t)}">
       <input class="${input} def" placeholder="Definition" value="${esc(df)}">
     </div>
@@ -2266,7 +2266,7 @@ function renderQuiz() {
       <label class="flex items-center gap-3 mt-4 cursor-pointer w-fit"><input id="autostar" type="checkbox" ${autoStar ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
         <span><span class="font-medium">${icon.star.replace('w-5 h-5', 'w-4 h-4 inline -mt-1')} Star cards I get wrong</span><span class="block text-sm opacity-60">Missed cards are added to Starred cards so you can study them later.</span></span></label>
       <p class="font-medium mt-6 mb-2">How many terms?</p>
-      <div class="grid sm:grid-cols-3 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         ${[[10, '10 terms'], [20, '20 terms'], [total, `All terms (${total})`]].map(([n, l]) =>
           `<button data-n="${n}" ${n > total ? 'disabled' : ''} class="${btnGhost} justify-center !py-4 text-lg disabled:opacity-40 disabled:pointer-events-none">${l}</button>`).join('')}
       </div>${timedPanelHTML(q)}</div>`;
@@ -2815,27 +2815,27 @@ function renderGames() {
     <h1 class="text-3xl font-bold tracking-tight break-words">Games${folder ? ': ' + esc(folder.name) : ''}</h1>
     <p class="opacity-60 mt-1 mb-5">Pick a game and the decks to play with.</p>
     <p class="font-medium mb-2">Game</p>
-    <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${choice('data-game', 'mines', g.game, 'Minesweeper', 'Clear the board. Hitting a mine means answering questions from your cards.', gameIcon('mines', 'dark:invert'))}
       ${choice('data-game', 'hanoi', g.game, 'Tower of Hanoi', 'Move the tower to the third pole. Every move needs a right answer.', gameIcon('hanoi'))}
       ${choice('data-game', 'match', g.game, 'Match', 'Match terms with definitions as fast as you can.', gameIcon('match'))}
     </div>
     ${g.game === 'hanoi' ? `<p class="font-medium mt-6 mb-2">Mode</p>
-    <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${HN_DISKS.normal} disks. Every move asks a question and you get 3 tries. 3 wrong answers on one move ends the game.`)}
       ${choice('data-gmode', 'hard', g.mode, 'Hardcore', `${HN_DISKS.hard} disks and ${HN_HEARTS.hard} hearts. Every move asks 1 question. A wrong answer costs a heart and the disk stays put.`)}
       ${choice('data-gmode', 'hardplus', g.mode, 'Hardcore+', `${HN_DISKS.hardplus} disks and only ${HN_HEARTS.hardplus} hearts. Same rules as Hardcore.`)}
     </div>
     <p class="text-sm opacity-60 mt-3">Tap the pole to take a disk from, then the pole to put it on. A bigger disk can never go on a smaller one. Get the whole tower onto the third pole to win.</p>` : ''}
     ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
-    <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${MS_N}×${MS_N} board, ${MS_MINES} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
       ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
     </div>
     <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>` : ''}
     ${g.game !== 'match' ? `
     <p class="font-medium mt-6 mb-2">Questions from</p>
-    <div class="grid sm:grid-cols-2 gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${choice('data-gsrc', 'cards', g.src, 'My cards', `Multiple choice made from the cards in the decks below. Questions show the ${sideName(first).toLowerCase()} (change this in a quiz's settings).`)}
       ${choice('data-gsrc', 'bank', g.src, 'A question bank', 'Your own multiple-choice questions, uploaded as files. Add as many sets as you like and pick which to use.')}
     </div>
