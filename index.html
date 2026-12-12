@@ -285,10 +285,13 @@ const icon = {
         whichever was modified last wins),
      2. uploads the merged result.
    Deletions are remembered as "tombstones" (id + time) so a deleted deck is
-   not resurrected by another device. The token lives only in this browser's
+   not resurrected by another device. Uploaded Games question sets
+   (localStorage deckly:qbanks) ride along in the same file as "qbanks", with
+   their own tombstones (tomb.q); a gist without "qbanks" (older app) leaves
+   the local sets alone. The token lives only in this browser's
    localStorage; it is never part of this file. */
 const SKEY = 'deckly:sync', TKEY = 'deckly:tomb', SYNC_FILE = 'jimnote-data.json';
-let tomb = (() => { try { const t = JSON.parse(localStorage.getItem(TKEY)); return { d: (t && t.d) || {}, f: (t && t.f) || {} }; } catch (e) { return { d: {}, f: {} }; } })();
+let tomb = (() => { try { const t = JSON.parse(localStorage.getItem(TKEY)); return { d: (t && t.d) || {}, f: (t && t.f) || {}, q: (t && t.q) || {} }; } catch (e) { return { d: {}, f: {}, q: {} }; } })();
 const saveTomb = () => { try { localStorage.setItem(TKEY, JSON.stringify(tomb)); } catch (e) {} };
 const getSync = () => { try { const c = JSON.parse(localStorage.getItem(SKEY)); return c && c.token ? c : null; } catch (e) { return null; } };
 const setSync = c => { try { c ? localStorage.setItem(SKEY, JSON.stringify(c)) : localStorage.removeItem(SKEY); } catch (e) {} };
@@ -400,7 +403,11 @@ function cleanData(data) {
       id: String(f.id || uid()), name: f.name, created: +f.created || 0, modified: +f.modified || 0 }))
   };
 }
-const itemTime = x => x.modified || x.created || 0;
+const itemTime = x => x.modified || x.created || x.added || 0;
+// Uploaded question sets from the gist, rebuilt from known fields only
+const cleanQBanks = list => (Array.isArray(list) ? list : []).filter(b => b && typeof b.id === 'string' && typeof b.name === 'string' && Array.isArray(b.qs)).map(b => ({
+  id: b.id, name: b.name.slice(0, 100), added: +b.added || 0, ...(+b.modified ? { modified: +b.modified } : {}),
+  qs: b.qs.filter(x => x && typeof x.q === 'string' && typeof x.a === 'string').map(x => ({ q: x.q, a: x.a, w: Array.isArray(x.w) ? x.w.filter(v => typeof v === 'string') : [] })) }));
 function mergeList(local, remote, key) {
   const map = new Map(local.map(x => [x.id, x]));
   remote.forEach(x => { const l = map.get(x.id); if (!l || itemTime(x) > itemTime(l)) map.set(x.id, x); });
@@ -411,6 +418,7 @@ async function syncNow() {
   const cfg = getSync();
   if (!cfg || syncing) return;
   syncing = true; setMsg('Syncing…');
+  let qbMerged = null, qbChanged = false;
   try {
     let remoteText = null;
     if (cfg.gistId) {
@@ -421,14 +429,21 @@ async function syncNow() {
         remoteText = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
         const r = JSON.parse(remoteText), rc = cleanData(r), rt = r.tomb || {};
         if (typeof r.imgGist === 'string' && /^[0-9a-f]+$/i.test(r.imgGist)) cfg.imgGist = r.imgGist;   // use the shared image gist
-        ['d', 'f'].forEach(k => Object.entries(rt[k] || {}).forEach(([id, t]) => { tomb[k][id] = Math.max(tomb[k][id] || 0, +t || 0); }));
+        ['d', 'f', 'q'].forEach(k => Object.entries(rt[k] || {}).forEach(([id, t]) => { tomb[k][id] = Math.max(tomb[k][id] || 0, +t || 0); }));
         decks = mergeList(decks, rc.decks, 'd'); folders = mergeList(folders, rc.folders, 'f');
         decks.forEach(d => { if (d.folderId && !folders.some(x => x.id === d.folderId)) d.folderId = null; });
+        if (Array.isArray(r.qbanks)) {        // (older gists have no question sets: keep the local ones)
+          const before = localStorage.getItem(QBKEY);
+          qbMerged = mergeList(loadQBanks(), cleanQBanks(r.qbanks), 'q');
+          if (!saveQBanks(qbMerged, true)) qbMerged = null;
+          else if (localStorage.getItem(QBKEY) !== before) qbChanged = true;
+        }
         saveDecks(); saveFolders(); saveTomb();
       }
     }
     await pushImages(cfg);                    // upload new images first, so the data file can name the image gist
-    const content = JSON.stringify({ app: 'JimNote', decks, folders, tomb, ...(cfg.imgGist ? { imgGist: cfg.imgGist } : {}) });
+    const qbanks = qbMerged || mergeList(loadQBanks(), [], 'q');
+    const content = JSON.stringify({ app: 'JimNote', decks, folders, tomb, qbanks, ...(cfg.imgGist ? { imgGist: cfg.imgGist } : {}) });
     if (content !== remoteText) {
       setMsg('Syncing…');
       const body = JSON.stringify({ description: 'JimNote data', public: false, files: { [SYNC_FILE]: { content } } });
@@ -442,7 +457,7 @@ async function syncNow() {
     cfg.last = Date.now(); setSync(cfg);
     setMsg('Synced at ' + new Date(cfg.last).toLocaleTimeString());
     const gi = document.getElementById('sync-gist'); if (gi) gi.value = cfg.gistId;
-    if (view === 'dashboard' || (view === 'quiz' && quiz && quiz.stage === 'setup')) render();   // (the mixed-deck picker is also left alone)   // never re-render while editing or mid-quiz
+    if (view === 'dashboard' || (view === 'quiz' && quiz && quiz.stage === 'setup') || (qbChanged && view === 'games' && (!ms || ms.stage === 'pick'))) render();   // (the mixed-deck picker is also left alone)   // never re-render while editing or mid-quiz
   } catch (e) { setMsg(e.message || 'Sync failed'); }
   finally { syncing = false; }
 }
@@ -2710,8 +2725,9 @@ function msBank(deck) {
 
 /* --- Uploaded question banks ---
    Instead of the cards, Minesweeper can ask questions from a question bank
-   file the user uploads. Banks are kept on this device only (localStorage
-   QBKEY), as [{id, name, added, qs: [{q, a, w: [wrong answers]}]}].
+   file the user uploads. Banks are kept in localStorage QBKEY, as
+   [{id, name, added, modified?, qs: [{q, a, w: [wrong answers]}]}], and go
+   to the gist with Sync (deletions as tomb.q tombstones).
    Accepted files:
      • Text, one question per block (blocks separated by a blank line): the
        first line is the question, the next lines are the choices, and the
@@ -2723,7 +2739,7 @@ function msBank(deck) {
    A question with no wrong answers borrows right answers of other questions. */
 const QBKEY = 'deckly:qbanks';
 const loadQBanks = () => { try { const v = JSON.parse(localStorage.getItem(QBKEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
-const saveQBanks = list => { try { localStorage.setItem(QBKEY, JSON.stringify(list)); return true; } catch (e) { return false; } };
+const saveQBanks = (list, fromSync) => { try { localStorage.setItem(QBKEY, JSON.stringify(list)); if (!fromSync) scheduleSync(); return true; } catch (e) { return false; } };
 function csvRows(text) {                              // small CSV reader (quotes, "" escapes, commas/newlines in quotes)
   const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -2895,13 +2911,14 @@ Nitrogen</pre>
     const name = ((await askText('Rename question set', bk.name, 'Save', 'Set name')) || '').trim().slice(0, 100);
     if (!name || name === bk.name) return;
     const all = loadQBanks(), it = all.find(x => x.id === bk.id); if (!it) return;
-    it.name = name;
+    it.name = name; it.modified = Date.now();
     if (!saveQBanks(all)) return alert("This browser's storage is full, so the new name couldn't be saved.");
     renderGames();
   });
   $app.querySelectorAll('[data-gbdel]').forEach(b => b.onclick = async () => {
     const bk = banks.find(x => x.id === b.dataset.gbdel);
-    if (!bk || !(await dialog({ title: 'Delete question set?', message: `“${bk.name}” will be removed from this device.`, ok: 'Delete', danger: true }))) return;
+    if (!bk || !(await dialog({ title: 'Delete question set?', message: `“${bk.name}” will be removed${getSync() ? ' from all your synced devices' : ' from this device'}.`, ok: 'Delete', danger: true }))) return;
+    tomb.q[bk.id] = Date.now(); saveTomb();   // so Sync deletes it on other devices too
     saveQBanks(loadQBanks().filter(x => x.id !== bk.id)); renderGames();
   });
   const gbf = document.getElementById('gbfile');
