@@ -36,7 +36,7 @@
   .scene { perspective: 1400px; }
   /* ease-in-out curve: starts and lands gently, so the turn reads as one smooth motion */
   .card { transform-style: preserve-3d; -webkit-transform-style: preserve-3d; will-change: transform;
-          transition: transform .6s cubic-bezier(.65,0,.35,1); }
+          transition: transform .45s cubic-bezier(.65,0,.35,1); }
   .card.flipped { transform: rotateY(180deg); }
   .face { backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateY(0deg) translateZ(1px); }
   .back { transform: rotateY(180deg) translateZ(1px); }
@@ -2103,7 +2103,6 @@ function renderStudy() {
     resetStarRun();                             // easter egg: flipping breaks a star-click run
     const flipped = card.classList.toggle('flipped');
     if (flipped && !card.dataset.logged) { card.dataset.logged = '1'; logReview(1); }   // a look at the answer counts toward today's goal
-    if (motionOK()) { lift.classList.remove('lifting'); void lift.offsetWidth; lift.classList.add('lifting'); }   // the card lifts toward you as it turns
     paintStar();
     if (autoplay) { const c = studyDeck.cards[idx]; speak(flipped ? backOf(c) : frontOf(c)); }   // read the side now showing
   };
