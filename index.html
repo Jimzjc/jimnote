@@ -2886,9 +2886,13 @@ function renderMatch() {
        disk, 3 wrong answers on one move end the game.
      Hardcore: 5 disks, 5 hearts. 1 question per move; wrong = the disk
        stays and a heart is lost.
-     Hardcore+: like Hardcore with 6 disks and 3 hearts. */
-const MS_N = 12, MS_MINES = 20, MS_FLAGS = 25, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
-let games = null;     // picker: {folderId, picked, game, mode}
+     Hardcore+: like Hardcore with 6 disks and 3 hearts.
+
+   Both can be shown in 2D or 3D (Beta): see "3D view" below. */
+const MS_N = 12, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
+// Minesweeper boards, w x h x d tiles. The cube is 3D only: its numbers count mines in up to 26 neighbours.
+const MS_BOARDS = { board: { w: MS_N, h: MS_N, d: 1, mines: 20, flags: 25 }, cube: { w: 6, h: 6, d: 6, mines: 25, flags: 30 } };
+let games = null;     // picker: {folderId, picked, game, mode, dim, shape}
 let ms = null;        // minesweeper game state
 const gamePrefs = () => { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch (e) { return {}; } };
 const fmtMS = sec => pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60);
@@ -2900,7 +2904,8 @@ function startGames(folderId) {
   const p = gamePrefs(), list = gameDecks(folderId);
   const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
   games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: ['match', 'hanoi', 'write', 'tf'].includes(p.game) ? p.game : 'mines', mode: ['hard', 'hardplus'].includes(p.mode) ? p.mode : 'normal',
-    src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [] };
+    src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [],
+    dim: p.dim === '3d' ? '3d' : '2d', shape: p.shape === 'board' ? 'board' : 'cube' };
   ms = null;
   go('games');
 }
@@ -3026,6 +3031,7 @@ function renderGames() {
       ${img}<span class="block min-w-0"><span class="block font-bold">${title}</span><span class="block text-sm opacity-70 mt-1">${sub}</span></span></button>`;
   const gameIcon = (k, extra = '') => GAME_ICONS[k] ? `<img src="${GAME_ICONS[k]}" alt="" width="44" height="44" class="w-11 h-11 shrink-0 ${extra}">`
     : `<span aria-hidden="true" class="w-11 h-11 shrink-0 grid place-items-center rounded-xl bg-brand/10 dark:bg-brand-light/10 text-brand dark:text-brand-light">${k === 'write' ? icon.pen.replace('w-5 h-5', 'w-7 h-7') : icon.bolt.replace('w-5 h-5', 'w-7 h-7')}</span>`;
+  const b3 = MS_BOARDS[g.dim === '3d' ? g.shape : 'board'];   // the Minesweeper board these settings give
   const cardOnly = ['match', 'write', 'tf'].includes(g.game);   // games that use the cards themselves (no question bank)
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
     <div class="sticky top-16 z-[5] -mx-4 px-4 py-2 mb-2 flex items-center justify-between gap-3 bg-[#f2f6f4]/90 dark:bg-[#0d1512]/90 backdrop-blur"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button>
@@ -3040,6 +3046,16 @@ function renderGames() {
       ${choice('data-game', 'write', g.game, 'Write', 'See a definition, type the term. Small typos are forgiven.', gameIcon('write'))}
       ${choice('data-game', 'tf', g.game, 'True or false', '60 seconds: is this the right answer? Build a combo for bonus points.', gameIcon('tf'))}
     </div>
+    ${g.game === 'hanoi' || g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">View</p>
+    <div class="grid grid-cols-2 gap-3">
+      ${choice('data-gdim', '2d', g.dim, '2D', 'The original flat version.')}
+      ${choice('data-gdim', '3d', g.dim, '3D <span class="align-middle ml-1 px-2 py-0.5 rounded-full bg-brand text-white text-xs font-medium">Beta</span>', 'Turn it, zoom in and look around.')}
+    </div>` : ''}
+    ${g.game === 'mines' && g.dim === '3d' ? `<p class="font-medium mt-6 mb-2">Shape</p>
+    <div class="grid grid-cols-2 gap-3">
+      ${choice('data-gshape', 'cube', g.shape, 'Cube', `${MS_BOARDS.cube.w}×${MS_BOARDS.cube.h}×${MS_BOARDS.cube.d}. Dig inwards: numbers count mines on every side, up to 26 blocks.`)}
+      ${choice('data-gshape', 'board', g.shape, 'Board', `The classic ${MS_N}×${MS_N} board, built from 3D blocks.`)}
+    </div>` : ''}
     ${g.game === 'hanoi' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       ${choice('data-gmode', 'normal', g.mode, 'Normal', `${HN_DISKS.normal} disks. Every move asks a question and you get 3 tries. 3 wrong answers on one move ends the game.`)}
@@ -3049,10 +3065,10 @@ function renderGames() {
     <p class="text-sm opacity-60 mt-3">Tap the pole to take a disk from, then the pole to put it on. A bigger disk can never go on a smaller one. Get the whole tower onto the third pole to win.</p>` : ''}
     ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${MS_N}×${MS_N} board, ${MS_MINES} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
-      ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check.`)}
+      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${b3.d > 1 ? `${b3.w}×${b3.h}×${b3.d} cube` : `${b3.w}×${b3.h} board`}, ${b3.mines} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
+      ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${b3.flags} flags. Flag all ${b3.mines} mines, then press Check.`)}
     </div>
-    <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.</p>` : ''}
+    <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.${g.dim === '3d' ? ' Drag to turn, scroll or pinch to zoom.' : ''}</p>` : ''}
     ${!cardOnly ? `
     <p class="font-medium mt-6 mb-2">Questions from</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3099,9 +3115,12 @@ Nitrogen</pre>
     <p id="ginfo" class="text-sm opacity-70 mt-4 min-h-[1.25rem]"></p>
     <button id="ggo" class="${btnPrimary} mt-3 !px-8 !py-3 text-lg disabled:opacity-40 disabled:pointer-events-none">${icon.play} Start</button>
   </div>`;
-  const savePrefs = () => { try { localStorage.setItem(GKEY, JSON.stringify({ game: g.game, mode: g.mode, src: g.src, bankIds: g.bankIds })); } catch (e) {} };
+  const savePrefs = () => { try { localStorage.setItem(GKEY, JSON.stringify({ ...gamePrefs(), game: g.game, mode: g.mode, src: g.src, bankIds: g.bankIds, dim: g.dim, shape: g.shape })); } catch (e) {} };
   $app.querySelectorAll('[data-game]').forEach(b => b.onclick = () => { g.game = b.dataset.game; savePrefs(); renderGames(); });
   $app.querySelectorAll('[data-gmode]').forEach(b => b.onclick = () => { g.mode = b.dataset.gmode; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gdim]').forEach(b => b.onclick = () => { g.dim = b.dataset.gdim; savePrefs(); renderGames(); });
+  $app.querySelectorAll('[data-gshape]').forEach(b => b.onclick = () => { g.shape = b.dataset.gshape; savePrefs(); renderGames(); });
+  if (g.dim === '3d' && !cardOnly) G3.load().catch(() => {});   // fetch the 3D library while the player chooses
   $app.querySelectorAll('[data-gsrc]').forEach(b => b.onclick = () => { g.src = b.dataset.gsrc; savePrefs(); renderGames(); });
   const setBanks = ids => { g.bankIds = ids; savePrefs(); renderGames(); };
   $app.querySelectorAll('[data-gbank]').forEach(b => b.onchange = () => setBanks(b.checked ? [...g.bankIds, b.dataset.gbank] : g.bankIds.filter(id => id !== b.dataset.gbank)));
@@ -3181,20 +3200,19 @@ Nitrogen</pre>
     if (g.game === 'match') return startMatch(m);
     if (g.game === 'write') return startWrite(m);
     if (g.game === 'tf') return startLightning(m);
-    if (g.game === 'hanoi') return playHanoi(m, g.mode, g.src === 'bank' ? g.bankIds : null);
-    playMines(m, g.mode === 'hardplus' ? 'hard' : g.mode, g.src === 'bank' ? g.bankIds : null);
+    if (g.game === 'hanoi') return playHanoi(m, g.mode, g.src === 'bank' ? g.bankIds : null, g.dim);
+    playMines(m, g.mode === 'hardplus' ? 'hard' : g.mode, g.src === 'bank' ? g.bankIds : null, g.dim, g.shape);
   };
   $app.querySelectorAll('[data-gback]').forEach(b => b.onclick = () => go('dashboard'));
   update();
 }
 
 /* --- Minesweeper --- */
-const msNb = i => {                                   // indexes of the up-to-8 neighbours of tile i
-  const r = Math.floor(i / MS_N), c = i % MS_N, out = [];
-  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-    if (!dr && !dc) continue;
-    const rr = r + dr, cc = c + dc;
-    if (rr >= 0 && rr < MS_N && cc >= 0 && cc < MS_N) out.push(rr * MS_N + cc);
+const msNb = (i, { w, h, d } = ms.size) => {          // indexes of the up-to-8 neighbours of tile i (up to 26 in a cube)
+  const x = i % w, y = Math.floor(i / w) % h, z = Math.floor(i / w / h), out = [];
+  for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+    const X = x + a, Y = y + b, Z = z + c;
+    if ((a || b || c) && X >= 0 && X < w && Y >= 0 && Y < h && Z >= 0 && Z < d) out.push(X + w * (Y + h * Z));
   }
   return out;
 };
@@ -3204,17 +3222,58 @@ function gameQuestions(deck, bankIds) {
   const useQB = qbQs && qbQs.length > 0;            // (sets deleted since: fall back to the cards)
   return { bankIds: useQB ? bankIds : null, bank: useQB ? qbQs : msBank(deck) };
 }
-function playMines(deck, mode, bankIds = null) {
-  if (ms) clearInterval(ms.timerId);
-  const cells = Array.from({ length: MS_N * MS_N }, () => ({ mine: false, n: 0, open: false, flag: false, unknown: false, defused: false, boom: false }));
-  shuffleArr(cells.map((c, i) => i)).slice(0, MS_MINES).forEach(i => cells[i].mine = true);
-  cells.forEach((c, i) => c.n = msNb(i).filter(j => cells[j].mine).length);
-  ms = { kind: 'mines', stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
-    startedAt: Date.now(), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
-  // Free start: a random safe tile, an empty (0) one when there is one, so the game opens with an area
+// Deal the mines at random and pick the free first tile: a random safe one, an empty (0) one when there is one
+function msDeal(size, nb) {
+  const cells = nb.map(() => ({ mine: false, n: 0, open: false, flag: false, unknown: false, defused: false, boom: false }));
+  shuffleArr(cells.map((c, i) => i)).slice(0, size.mines).forEach(i => cells[i].mine = true);
+  cells.forEach((c, i) => c.n = nb[i].filter(j => cells[j].mine).length);
   const safe = cells.map((c, i) => i).filter(i => !cells[i].mine), zeros = safe.filter(i => !cells[i].n);
-  const pool = zeros.length ? zeros : safe;
-  msOpen(pool[Math.floor(Math.random() * pool.length)]);
+  const outside = size.d > 1 ? zeros.filter(i => nb[i].length < 26) : [];   // cube: start on the outside, where it can be seen
+  const pool = outside.length ? outside : zeros.length ? zeros : safe;
+  return { cells, start: pool[Math.floor(Math.random() * pool.length)] };
+}
+/* Can the whole field be worked out from `start` without guessing? Plays it with
+   three rules: a number whose mines are all known makes the rest safe; a number
+   with as many hidden tiles as missing mines makes them all mines; and two
+   numbers sharing tiles are compared (if A needs k more mines than B and has
+   exactly k tiles B doesn't, those are mines and B's own tiles are safe). */
+function msSolvable({ cells, start }, nb, total) {
+  const n = cells.length, open = new Uint8Array(n), known = new Uint8Array(n);
+  let todo = [start], left = n - total;
+  while (todo.length) {
+    while (todo.length) { const i = todo.pop(); if (open[i]) continue; open[i] = 1; left--; if (!cells[i].n) todo.push(...nb[i].filter(j => !open[j])); }
+    if (!left) return true;
+    const safe = new Set(); let found = true;
+    while (found && !safe.size) {
+      found = false; const cons = [], at = cells.map(() => []);
+      cells.forEach((c, i) => {
+        if (!open[i] || !c.n) return;
+        const u = nb[i].filter(j => !open[j] && !known[j]), k = c.n - nb[i].filter(j => known[j]).length;
+        if (!u.length) return;
+        if (!k) u.forEach(j => safe.add(j)); else if (k === u.length) { u.forEach(j => known[j] = 1); found = true; }
+        else { u.forEach(j => at[j].push(cons.length)); cons.push({ u, k, s: new Set(u) }); }
+      });
+      if (safe.size || found) continue;
+      cons.forEach((A, a) => new Set(A.u.flatMap(j => at[j])).forEach(b => {
+        const B = cons[b], only = b === a || A.k < B.k ? null : A.u.filter(j => !B.s.has(j));
+        if (!only || only.length !== A.k - B.k) return;
+        only.forEach(j => { if (!known[j]) { known[j] = 1; found = true; } });
+        B.u.forEach(j => { if (!A.s.has(j)) safe.add(j); });
+      }));
+    }
+    todo = [...safe];
+  }
+  return false;
+}
+function playMines(deck, mode, bankIds = null, dim = '2d', shape = 'board') {
+  if (ms) clearInterval(ms.timerId);
+  const size = MS_BOARDS[dim === '3d' ? shape : 'board'], nb = Array.from({ length: size.w * size.h * size.d }, (_, i) => msNb(i, size));
+  let deal = msDeal(size, nb);
+  if (size.d > 1) for (let k = 0; k < 40 && !msSolvable(deal, nb, size.mines); k++) deal = msDeal(size, nb);   // cube: never needs a guess
+  const cells = deal.cells;
+  ms = { kind: 'mines', dim, shape, size, stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
+    startedAt: Date.now(), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
+  msOpen(deal.start);                                 // free start: opens an area
   go('games');
   const g = ms;
   g.timerId = setInterval(() => {
@@ -3390,7 +3449,7 @@ async function msFlip(i) {
 function msFlag(i) {
   const g = ms, c = g.cells[i];
   if (g.stage !== 'play' || g.busy || c.open) return;
-  if (!c.flag && g.mode === 'hard' && msFlags(g) >= MS_FLAGS) { notify(`All ${MS_FLAGS} flags are used. Remove a flag to place another one.`); return; }
+  if (!c.flag && g.mode === 'hard' && msFlags(g) >= g.size.flags) { notify(`All ${g.size.flags} flags are used. Remove a flag to place another one.`); return; }
   c.flag = !c.flag; g.msg = '';
   if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {}
   msCheckWin();
@@ -3399,7 +3458,7 @@ function msFlag(i) {
 // Hardcore win: claimed with Check once 20 mines are flagged/flipped. Any wrong flag costs a heart.
 function msCheck() {
   const g = ms;
-  if (g.stage !== 'play' || g.busy || g.mode !== 'hard' || msFlags(g) + msFound(g) !== MS_MINES) return;
+  if (g.stage !== 'play' || g.busy || g.mode !== 'hard' || msFlags(g) + msFound(g) !== g.size.mines) return;
   const wrong = g.cells.some(c => c.flag && !c.mine);
   if (!wrong) return msEnd(true);
   if (msLoseHeart()) return;
@@ -3409,6 +3468,7 @@ function msCheck() {
 function msLeave() {
   const g = ms;
   if (g) { clearInterval(g.timerId); if (g.closeAsk) g.closeAsk(); }
+  G3.close();
   ms = null;
 }
 
@@ -3428,8 +3488,9 @@ function msCellView(g, c) {
 // Update the board and counters in place (no full re-render, so a press in progress isn't lost)
 function msPaint() {
   const g = ms, board = document.getElementById('msboard');
-  if (!g || !board) return;
-  g.cells.forEach((c, i) => {
+  if (!g || (!board && g.dim !== '3d')) return;
+  if (g.dim === '3d') G3.sync(g);
+  else g.cells.forEach((c, i) => {
     const b = board.children[i], v = msCellView(g, c);
     const cls = 'mscell aspect-square flex items-center justify-center rounded-[3px] sm:rounded-md font-bold leading-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ' + v.cls + (g.target === i ? ' ring-2 ring-brand dark:ring-brand-light' : '');
     if (b.className !== cls) b.className = cls;
@@ -3437,22 +3498,23 @@ function msPaint() {
     b.setAttribute('aria-label', `Row ${Math.floor(i / MS_N) + 1}, column ${i % MS_N + 1}: ${v.label}`);
   });
   const left = document.getElementById('msleft');
-  if (left) left.textContent = g.mode === 'hard' ? `🚩 ${msFlags(g)}/${MS_FLAGS}` : `💣 ${MS_MINES - msFlags(g) - msFound(g)}`;
+  if (left) left.textContent = g.mode === 'hard' ? `🚩 ${msFlags(g)}/${g.size.flags}` : `💣 ${g.size.mines - msFlags(g) - msFound(g)}`;
   const h = document.getElementById('mshearts'); if (h) h.textContent = msHeartsHTML(g);
   const ck = document.getElementById('mscheck');
   if (ck) {
     const n = msFlags(g) + msFound(g);
-    ck.disabled = n !== MS_MINES || g.busy;
-    ck.title = n === MS_MINES ? 'Check your flags. A wrong flag costs a heart.' : `Flag ${MS_MINES} mines first (${n} so far)`;
+    ck.disabled = n !== g.size.mines || g.busy;
+    ck.title = n === g.size.mines ? 'Check your flags. A wrong flag costs a heart.' : `Flag ${g.size.mines} mines first (${n} so far)`;
   }
   const m = document.getElementById('msmsg'); if (m) m.textContent = g.msg || '';
 }
 
 function renderMines() {
-  const g = ms, hard = g.mode === 'hard', over = g.stage !== 'play';
-  $app.innerHTML = `<div class="max-w-xl mx-auto">
+  const g = ms, hard = g.mode === 'hard', over = g.stage !== 'play', d3 = g.dim === '3d', cube = g.size.d > 1;
+  $app.innerHTML = `<div class="${d3 ? 'max-w-3xl' : 'max-w-xl'} mx-auto">
     <div class="flex items-center justify-between gap-2 mb-3">
       <button data-msback class="${btnGhost} !py-2">${icon.left} Games</button>
+      ${dimSwitch(g)}
       <span class="text-sm font-medium opacity-70">${hard ? 'Hardcore' : 'Normal'}</span>
     </div>
     <div class="flex items-center justify-between gap-3 mb-3 px-1">
@@ -3467,15 +3529,25 @@ function renderMines() {
           <button id="msagain" class="${btnPrimary}">Play again</button>
           <button id="msdecks" class="${btnGhost}">Change game or decks</button>
         </div></div>` : ''}
-    <div id="msboard" role="grid" aria-label="Minesweeper board" class="grid gap-[2px] sm:gap-1 p-1 sm:p-1.5 rounded-xl bg-black/10 dark:bg-white/10 text-[13px] sm:text-lg" style="grid-template-columns:repeat(${MS_N},minmax(0,1fr));touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">
+    ${d3 ? G3.html(g) : `<div id="msboard" role="grid" aria-label="Minesweeper board" class="grid gap-[2px] sm:gap-1 p-1 sm:p-1.5 rounded-xl bg-black/10 dark:bg-white/10 text-[13px] sm:text-lg" style="grid-template-columns:repeat(${MS_N},minmax(0,1fr));touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none">
       ${g.cells.map((c, i) => `<button type="button" data-ms="${i}"></button>`).join('')}
-    </div>
+    </div>`}
     ${hard && !over ? `<div class="flex items-center gap-3 mt-4"><button id="mscheck" class="${btnPrimary} disabled:opacity-40 disabled:pointer-events-none">Check flags</button><p id="msmsg" class="text-sm font-medium text-red-600 dark:text-red-400" role="status"></p></div>` : ''}
-    <p class="text-sm opacity-60 mt-4">${over ? '' : 'Click to flip · Right-click to flag · On a touchscreen, press and hold to flag. '}${hard ? `Every flip asks a question. ${MS_FLAGS} flags. Flag all ${MS_MINES} mines, then press Check flags.` : `Flag every mine and flip every safe tile to win.`}</p>
+    <p class="text-sm opacity-60 mt-4">${over ? '' : `Click to flip · Right-click to flag · On a touchscreen, press and hold to flag. ${d3 ? `Drag to turn · Scroll or pinch to zoom · Point at or tap a number to light up the blocks it counts. ${cube ? 'Spread pulls the cube apart so you can reach inside; every cube can be worked out without guessing. ' : ''}` : ''}`}${hard ? `Every flip asks a question. ${g.size.flags} flags. Flag all ${g.size.mines} mines, then press Check flags.` : `Flag every mine and flip every safe tile to win.`}</p>
   </div>`;
-  msPaint();
+  msPaint(); bindDimSwitch(g);
+  if (d3) G3.mount(g); else bindMsBoard();
+  const ck = document.getElementById('mscheck'); if (ck) ck.onclick = msCheck;
+  const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankIds, g.dim, g.shape);
+  const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
+  $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
+    if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your board will be lost.', ok: 'Leave', danger: true }))) return;
+    msLeave(); renderGames();
+  });
+}
+function bindMsBoard() {
   const board = document.getElementById('msboard');
-  /* Input. Mouse: click flips, right-click (contextmenu) flags.
+  /* Input (2D). Mouse: click flips, right-click (contextmenu) flags.
      Touch/pen: a press held for MS_HOLD ms flags and swallows the click that
      follows, so it never also flips; moving the finger cancels the hold. */
   let hold = null, swallow = false, lastTouch = 0;
@@ -3508,23 +3580,16 @@ function renderMines() {
     const d = { arrowleft: -1, arrowright: 1, arrowup: -MS_N, arrowdown: MS_N }[k];
     if (d) { e.preventDefault(); const j = i + d; if (j >= 0 && j < MS_N * MS_N && !(Math.abs(d) === 1 && Math.floor(j / MS_N) !== Math.floor(i / MS_N))) board.children[j].focus(); }
   });
-  const ck = document.getElementById('mscheck'); if (ck) ck.onclick = msCheck;
-  const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankIds);
-  const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
-  $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
-    if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your board will be lost.', ok: 'Leave', danger: true }))) return;
-    msLeave(); renderGames();
-  });
 }
 
 /* --- Tower of Hanoi --- (rules at the top of Games) */
 const HN_DISKS = { normal: 4, hard: 5, hardplus: 6 }, HN_HEARTS = { hard: 5, hardplus: 3 }, HN_TRIES = 3;
 const HN_MODE = { normal: 'Normal', hard: 'Hardcore', hardplus: 'Hardcore+' };
 const HN_COLORS = ['#e11d48', '#f59e0b', '#10b981', '#0ea5e9', '#8b5cf6', '#64748b'];   // by disk size, smallest first
-function playHanoi(deck, mode, bankIds = null) {
+function playHanoi(deck, mode, bankIds = null, dim = '2d') {
   if (ms) clearInterval(ms.timerId);
   const n = HN_DISKS[mode] || HN_DISKS.normal;
-  ms = { kind: 'hanoi', stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null,
+  ms = { kind: 'hanoi', dim, stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null,
     n, pegs: [Array.from({ length: n }, (_, k) => n - k), [], []],   // bottom to top; disk size 1 = smallest
     sel: null, steps: 0, hearts: HN_HEARTS[mode] || 0, maxHearts: HN_HEARTS[mode] || 0, busy: false,
     startedAt: Date.now(), endedAt: 0, msg: '', timerId: 0 };
@@ -3558,6 +3623,7 @@ async function hnTap(p) {
   if (t && t < d) {                                             // illegal: refused before any question
     g.msg = 'A bigger disk can’t go on a smaller one.';
     g.sel = null;
+    if (G3.on(g)) G3.no(p, d);
     return hnPaint();
   }
   g.busy = true; g.target = p; hnPaint();
@@ -3583,7 +3649,7 @@ async function hnTap(p) {
       const d = hnTop(g, from), el = document.querySelector(`#hnboard [data-disk="${d}"]`), was = el && el.getBoundingClientRect();
       g.pegs[p].push(g.pegs[from].pop()); g.steps++;
       g.sel = null; g.target = null; hnPaint();
-      await hnSlide(d, was);
+      await (G3.on(g) ? G3.slide(d) : hnSlide(d, was));
       if (ms !== g) return;
       if (g.pegs[2].length === g.n) return hnEnd(true);       // only the third pole wins
     }
@@ -3596,6 +3662,7 @@ async function hnTap(p) {
 }
 // Game over: the disks blow up (💥) one by one, from the top down, and are gone
 function hnBurst() {
+  if (ms.dim === '3d') { if (G3.on(ms)) G3.burst(); return; }
   const g = ms, els = [...document.querySelectorAll('#hnboard [data-disk]')]
     .map(el => ({ el, r: el.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map(x => x.el);
   g.burst = true;
@@ -3623,10 +3690,11 @@ function hnSlide(d, was) {
 // Draw the poles, disks and counters in place
 function hnPaint() {
   const g = ms, board = document.getElementById('hnboard');
-  if (!g || !board) return;
+  if (!g || (!board && g.dim !== '3d')) return;
   const over = g.stage !== 'play', rowH = 26;
-  const focused = board.contains(document.activeElement) ? document.activeElement.dataset.hn : null;
-  board.innerHTML = g.pegs.map((peg, p) => {
+  const focused = board && board.contains(document.activeElement) ? document.activeElement.dataset.hn : null;
+  if (!board) G3.sync(g);
+  else board.innerHTML = g.pegs.map((peg, p) => {
     const picked = g.sel === p, aim = g.target === p;
     const disks = peg.map((d, k) => {
       const lift = picked && k === peg.length - 1;
@@ -3652,11 +3720,12 @@ function hnPaint() {
   if (hint && !over) hint.textContent = g.sel === null ? 'Tap a pole to pick up its top disk.' : `Now tap the pole to move it to (or pole ${g.sel + 1} again to put it back).`;
 }
 function renderHanoi() {
-  const g = ms, hard = g.mode !== 'normal', over = g.stage !== 'play', best = 2 ** g.n - 1;
-  $app.innerHTML = `<div class="max-w-xl mx-auto">
+  const g = ms, hard = g.mode !== 'normal', over = g.stage !== 'play', best = 2 ** g.n - 1, d3 = g.dim === '3d';
+  $app.innerHTML = `<div class="${d3 ? 'max-w-3xl' : 'max-w-xl'} mx-auto">
     <div class="flex items-center justify-between gap-2 mb-3">
       <button data-msback class="${btnGhost} !py-2">${icon.left} Games</button>
-      <span class="text-sm font-medium opacity-70">Tower of Hanoi · ${HN_MODE[g.mode]}</span>
+      ${dimSwitch(g)}
+      <span class="text-sm font-medium opacity-70"><span class="hidden sm:inline">Tower of Hanoi · </span>${HN_MODE[g.mode]}</span>
     </div>
     <div class="flex items-center justify-between gap-3 mb-3 px-1">
       <span id="hnsteps" class="font-bold tabular-nums" title="Moves made (best possible: ${best})"></span>
@@ -3670,22 +3739,493 @@ function renderHanoi() {
           <button id="msagain" class="${btnPrimary}">Play again</button>
           <button id="msdecks" class="${btnGhost}">Change game or decks</button>
         </div></div>` : ''}
-    <div id="hnboard" role="group" aria-label="Tower of Hanoi poles" class="grid grid-cols-3 gap-1 sm:gap-2 p-2 rounded-xl bg-black/5 dark:bg-white/5" style="touch-action:manipulation;-webkit-user-select:none;user-select:none"></div>
+    ${d3 ? G3.html(g) : `<div id="hnboard" role="group" aria-label="Tower of Hanoi poles" class="grid grid-cols-3 gap-1 sm:gap-2 p-2 rounded-xl bg-black/5 dark:bg-white/5" style="touch-action:manipulation;-webkit-user-select:none;user-select:none"></div>`}
     <p id="msmsg" class="text-sm font-medium text-red-600 dark:text-red-400 mt-3 min-h-[1.25rem]" role="status"></p>
     <p id="hnhint" class="text-sm opacity-60 mt-1"></p>
-    <p class="text-sm opacity-60 mt-2">${hard ? `${g.n} disks · Every move asks 1 question · A wrong answer costs a heart.` : `${g.n} disks · Every move asks a question, 3 tries · 3 wrong answers on one move ends the game.`} Move the whole tower to the goal pole.</p>
+    <p class="text-sm opacity-60 mt-2">${hard ? `${g.n} disks · Every move asks 1 question · A wrong answer costs a heart.` : `${g.n} disks · Every move asks a question, 3 tries · 3 wrong answers on one move ends the game.`} Move the whole tower to the goal pole.${d3 ? ' Drag a disk to another pole, or drag the background to turn the view.' : ''}</p>
   </div>`;
-  hnPaint();
+  hnPaint(); bindDimSwitch(g);
   const board = document.getElementById('hnboard');
-  board.addEventListener('click', e => { const b = e.target.closest('[data-hn]'); if (b) hnTap(+b.dataset.hn); });
-  board.addEventListener('keydown', e => {               // 1, 2, 3 pick poles while a pole has focus
+  if (d3) G3.mount(g);
+  else board.addEventListener('click', e => { const b = e.target.closest('[data-hn]'); if (b) hnTap(+b.dataset.hn); });
+  if (board) board.addEventListener('keydown', e => {    // 1, 2, 3 pick poles while a pole has focus
     if (['1', '2', '3'].includes(e.key) && !document.getElementById('msq')) { e.preventDefault(); hnTap(+e.key - 1); }
   });
-  const again = document.getElementById('msagain'); if (again) again.onclick = () => playHanoi(freshDeck(g.deck), g.mode, g.bankIds);
+  const again = document.getElementById('msagain'); if (again) again.onclick = () => playHanoi(freshDeck(g.deck), g.mode, g.bankIds, g.dim);
   const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
   $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
     if (g.stage === 'play' && !(await dialog({ title: 'Leave this game?', message: 'Your tower will be lost.', ok: 'Leave', danger: true }))) return;
     msLeave(); renderGames();
+  });
+}
+
+/* --- 3D view (Beta) ---
+   Another way to show Minesweeper and Tower of Hanoi. It only draws and takes
+   clicks: the rules, questions, hearts and winning all stay in the functions
+   above, working on the same `ms` game. That is why a board can be switched
+   between 2D and 3D in the middle of a game (`ms.dim`: '2d' | '3d').
+   Minesweeper can also be played as a 6 x 6 x 6 cube, which only exists in 3D.
+   three.js (about 600 KB) is downloaded the first time 3D is opened; if that
+   fails, or the browser has no WebGL, the game carries on in 2D.
+     G3.mount(g)  put the canvas into #g3box and draw game g
+     G3.sync(g)   the game changed: animate to the new state
+     G3.slide(d)  resolves when Hanoi disk d has landed
+     G3.no(p)     an illegal Hanoi move to pole p
+     G3.burst()   Hanoi game over: the disks blow up
+     G3.close()   the game was left
+   Drawing stops when nothing moves, to save battery. */
+const G3 = (() => {
+  const SRC = 'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js';
+  const DARK = () => document.documentElement.classList.contains('dark');
+  const LOOK = {
+    light: { a: '#ffffff', b: '#c3dfd8', floor: '#a9cbc3', tray: '#0f5e57', near: '#38bdf8', hot: '#2dd4bf', mine: '#1d2b27', halo: '#eef6f3', shade: .34, env: .62, peg: '#f7fbf9', ring: '#4fa79c', goal: '#fbbf24', label: '#d7efe9',
+      num: ['#2563eb', '#15803d', '#dc2626', '#4338ca', '#9f1239', '#0f766e', '#111111', '#4b5563'], ask: '#b45309' },
+    dark: { a: '#cfe3dc', b: '#6c958b', floor: '#22332d', tray: '#0a3b37', near: '#38bdf8', hot: '#2dd4bf', mine: '#f0e6d8', halo: '#14201c', shade: .7, env: .5, peg: '#dbe6e2', ring: '#3f8d83', goal: '#fbbf24', label: '#bfe3db',
+      num: ['#60a5fa', '#4ade80', '#f87171', '#a5b4fc', '#fda4af', '#5eead4', '#ffffff', '#cbd5e1'], ask: '#fbbf24' }
+  };
+  let loading = null, S = null, T = null, K = null, game = null, box = null, P = LOOK.light;
+  const lin = h => new T.Color(h).convertSRGBToLinear();
+  const load = () => window.THREE ? Promise.resolve() : (loading = loading || new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = SRC; s.onload = ok;
+    s.onerror = () => { loading = null; s.remove(); no(new Error('offline')); };
+    document.head.appendChild(s);
+  }));
+
+  /* ----- the studio: one renderer, light and camera for both games ----- */
+  let yaw = 0, pitch = 1, zoom = 1, dist = 20, turnTo = null, turning = false, until = 0, last = 0, running = false;
+  const pan = { x: 0, y: 0 }, spin = { x: 0, y: 0 }, size = { w: 1, h: 1 };
+  function setup() {
+    T = window.THREE;
+    const cv = document.createElement('canvas');
+    cv.className = 'block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-light';
+    cv.style.cssText = 'touch-action:none;cursor:grab;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none'; cv.tabIndex = 0;
+    const r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    r.outputEncoding = T.sRGBEncoding; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .5, 400), rig = new T.Group(); scene.add(rig);
+    const sun = new T.DirectionalLight(0xfff4e8, .56); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .035; sun.shadow.radius = 5; scene.add(sun, sun.target);
+    const s = new T.Scene(), lamp = (x, y, z, w, h, d, v) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: new T.Color(v, v, v) })); m.position.set(x, y, z); s.add(m); };
+    s.add(new T.Mesh(new T.SphereGeometry(30, 24, 16), new T.MeshBasicMaterial({ side: T.BackSide, color: new T.Color(.56, .63, .61) })));
+    lamp(0, 22, 4, 22, 1, 14, 3.4); lamp(-22, 6, 8, 1, 16, 12, 1.9); lamp(20, -2, 12, 1, 18, 5, 1.2); lamp(0, -22, 0, 30, 1, 30, .28);
+    const pm = new T.PMREMGenerator(r); scene.environment = pm.fromScene(s, .04).texture; pm.dispose();
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(.5, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    const blob = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false })); blob.renderOrder = -1; scene.add(blob);
+    S = { cv, r, scene, cam, rig, sun, blob };
+    input();
+    new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+    addEventListener('resize', resize);
+  }
+  const glaze = o => new T.MeshPhysicalMaterial({ roughness: .42, clearcoat: .55, clearcoatRoughness: .25, envMapIntensity: P.env, ...o });
+  function theme() {
+    if (!S) return;
+    P = LOOK[DARK() ? 'dark' : 'light']; S.blob.material.opacity = P.shade; S.blob.material.color.copy(lin('#062b26'));
+    S.rig.traverse(m => { if (m.material && m.material.envMapIntensity !== undefined) m.material.envMapIntensity = P.env; });
+    if (K) K.theme(); wake(600);
+  }
+  function resize() {
+    if (!box || !box.isConnected) return;
+    const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return;
+    size.w = w; size.h = h; S.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); S.r.setSize(w, h, false);
+    S.cam.aspect = w / h; S.cam.updateProjectionMatrix(); fit(); wake(150);
+  }
+  const aim = () => { if (!K.free) S.rig.quaternion.setFromEuler(new T.Euler(pitch, yaw, 0, 'XYZ')); };
+  function home() {
+    zoom = 1; pan.x = pan.y = spin.x = spin.y = 0; turnTo = null; [pitch, yaw] = K.pose();
+    if (K.free) S.rig.quaternion.setFromEuler(new T.Euler(pitch, yaw, 0, 'XYZ')); else aim();
+    fit(); wake(200);
+  }
+  function fit() {                                      // camera distance that shows the whole game
+    if (!K) return;
+    const t = Math.tan(S.cam.fov * Math.PI / 360), ty = t * .95, tx = t * size.w / size.h * .95;
+    if (K.free) { dist = K.R() / Math.sin(Math.atan(Math.min(tx, ty))); return; }
+    const [p, y] = K.pose(), q = new T.Quaternion().setFromEuler(new T.Euler(p, y, 0, 'XYZ')), v = new T.Vector3(); dist = 5;
+    K.edges().forEach(e => { v.set(...e).applyQuaternion(q); dist = Math.max(dist, v.z + Math.abs(v.x) / tx, v.z + Math.abs(v.y) / ty); });
+  }
+  function wake(t) { until = Math.max(until, performance.now() + t); if (!running && S && K) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function frame(now) {
+    if (!K || !S.cv.isConnected) { running = false; return; }
+    const dt = Math.min(.1, Math.max(.001, (now - last) / 1000)), calm = reducedMotion(); last = now;
+    let busy = K.step(now, dt, calm);
+    if (turnTo) { S.rig.quaternion.slerp(turnTo, calm ? 1 : 1 - Math.exp(-dt * 6)); if (S.rig.quaternion.angleTo(turnTo) < .004) turnTo = null; busy = true; }
+    if (!turning && (Math.abs(spin.x) > .0002 || Math.abs(spin.y) > .0002)) { turn(spin.y, spin.x); const f = Math.exp(-dt * (game.stage === 'won' ? 1.1 : 4.5)); spin.x *= f; spin.y *= f; busy = true; }
+    const R = K.R(), D = dist / zoom, c = S.cam; S.rig.position.set(pan.x, pan.y, 0);
+    c.position.set(0, 0, D); c.near = Math.max(.1, D - R * 1.7); c.far = D + R * 4; c.updateProjectionMatrix();
+    S.sun.position.set(-R * .9, R * 1.9, R * 1.7).add(S.rig.position); S.sun.target.position.copy(S.rig.position);
+    const sc = S.sun.shadow.camera, a = R * 1.15; if (sc.right !== a) { sc.left = sc.bottom = -a; sc.right = sc.top = a; sc.near = .1; sc.far = R * 5; sc.updateProjectionMatrix(); }
+    K.shadow(S.blob); S.r.render(S.scene, c);
+    if (busy) until = Math.max(until, now + 80);
+    if (now < until) requestAnimationFrame(frame); else running = false;
+  }
+  function turn(dx, dy) {
+    if (K.free) { const q = new T.Quaternion(); S.rig.quaternion.premultiply(q.setFromAxisAngle(new T.Vector3(0, 1, 0), dx)).premultiply(q.clone().setFromAxisAngle(new T.Vector3(1, 0, 0), dy)).normalize(); }
+    else { yaw += dx; pitch = Math.min(1.54, Math.max(.08, pitch + dy)); aim(); }
+  }
+
+  /* ----- mouse, touch and keys ----- */
+  function input() {
+    const cv = S.cv, ptr = new Map(); let moved = 0, press = -1, pinch = null, long = 0, grab = false;
+    const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const setZoom = z => { zoom = Math.min(6, Math.max(.6, z)); wake(100); };
+    const slide = (dx, dy) => { const k = 2 * Math.tan(S.cam.fov * Math.PI / 360) * dist / zoom / size.h, l = K.R(); pan.x = Math.max(-l, Math.min(l, pan.x + dx * k)); pan.y = Math.max(-l, Math.min(l, pan.y - dy * k)); wake(100); };
+    cv.addEventListener('pointerdown', e => {
+      if (!K) return; try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); turnTo = null; spin.x = spin.y = 0; clearTimeout(long);
+      if (ptr.size > 1) { moved = 99; pinch = null; if (grab) K.drop(-1); grab = false; return; }
+      moved = 0; press = K.pick(...at(e)); grab = !e.button && K.grab(press); turning = true;
+      if (e.pointerType !== 'mouse' && press >= 0 && K.hold) long = setTimeout(() => { if (moved < 9 && ptr.size === 1) { moved = 99; K.tap(press, true); } }, MS_HOLD);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!K) return; const p = ptr.get(e.pointerId);
+      if (!p) { if (e.pointerType === 'mouse') { const h = K.pick(...at(e)); if (h !== K.hover) { K.hover = h; cv.style.cursor = h >= 0 && game.stage === 'play' ? 'pointer' : 'grab'; wake(350); } } return; }
+      const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (ptr.size === 2) {
+        const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        if (pinch) { setZoom(zoom * d / pinch.d); slide(c.x - pinch.c.x, c.y - pinch.c.y); } pinch = { d, c }; return;
+      }
+      if (moved < 7) { moved += Math.abs(dx) + Math.abs(dy); if (moved < 7) return; clearTimeout(long); cv.style.cursor = 'grabbing'; K.hover = -1; if (grab) K.lift(press); }
+      if (grab) { K.drag(...at(e)); wake(200); }
+      else if (e.shiftKey || p.b) slide(dx, dy);
+      else { spin.y = dx * .0075; spin.x = dy * .0075; turn(spin.y, spin.x); p.t = performance.now(); wake(100); }
+    });
+    const up = e => {
+      const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); clearTimeout(long); pinch = null; if (ptr.size || !K) return;
+      cv.style.cursor = 'grab'; turning = false; if (reducedMotion() || !p.t || performance.now() - p.t > 60) spin.x = spin.y = 0;
+      if (moved >= 7 && moved < 99 || grab && moved >= 7) { if (grab) K.drop(e.type === 'pointerup' ? 0 : -1); }
+      else if (e.type === 'pointerup' && moved < 7) K.tap(press, p.b === 2 || e.ctrlKey);
+      grab = false; wake(300);
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerleave', () => { if (K && K.hover >= 0) { K.hover = -1; wake(300); } });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0012))); }, { passive: false });
+    cv.addEventListener('keydown', e => {
+      if (!K || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = { ArrowLeft: [-.05, 0], ArrowRight: [.05, 0], ArrowUp: [0, -.05], ArrowDown: [0, .05] }[e.key];
+      if (t) { spin.y = t[0]; spin.x = t[1]; wake(200); } else if (e.key === '+' || e.key === '=') setZoom(zoom * 1.15); else if (e.key === '-') setZoom(zoom / 1.15); else if (e.key === '0') home(); else if (!K.key(e.key.toLowerCase())) return;
+      e.preventDefault();
+    });
+  }
+
+  /* ----- shapes ----- */
+  function rounded(w, h, d, r, seg = 3) {               // a box with soft edges
+    const k = seg * 2 + 1, g = new T.BoxGeometry(1, 1, 1, k, k, k), p = g.attributes.position, nr = g.attributes.normal, v = new T.Vector3(), b = [w / 2 - r, h / 2 - r, d / 2 - r];
+    for (let i = 0; i < p.count; i++) {
+      const s = [Math.sign(p.getX(i)), Math.sign(p.getY(i)), Math.sign(p.getZ(i))];
+      v.set(p.getX(i) - s[0] * .5 / k, p.getY(i) - s[1] * .5 / k, p.getZ(i) - s[2] * .5 / k).normalize();
+      p.setXYZ(i, b[0] * s[0] + v.x * r, b[1] * s[1] + v.y * r, b[2] * s[2] + v.z * r); nr.setXYZ(i, v.x, v.y, v.z);
+    }
+    return g;
+  }
+  function merge(list) {
+    const pos = [], nor = [];
+    list.forEach(g0 => { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+  }
+  function puck(r0, r1, h, f) {                         // a turned disk, with a hole when r0 > 0, standing on y = 0
+    const p = [], arc = (x, y, a) => { for (let i = 0; i <= 8; i++) { const t = a + i / 8 * Math.PI / 2; p.push(new T.Vector2(x + Math.cos(t) * f, y + Math.sin(t) * f)); } };
+    if (!r0) p.push(new T.Vector2(0, 0));
+    arc(r1 - f, f, -Math.PI / 2); arc(r1 - f, h - f, 0);
+    if (r0) { arc(r0 + f, h - f, Math.PI / 2); arc(r0 + f, f, Math.PI); p.push(p[0].clone()); } else p.push(new T.Vector2(0, h));
+    return new T.LatheGeometry(p, 96);
+  }
+
+  /* ----- Minesweeper: the flat board, or the cube ----- */
+  function minesView(g) {
+    const { w: W, h: H, d: DD } = g.size, n = g.cells.length, cube = DD > 1, nb = g.cells.map((c, i) => msNb(i, g.size)), root = new T.Group();
+    const FLAG = 27, CROSS = 28, ASK = 29, BH = .56, CARDS = n + 260;
+    const xyz = i => [i % W, Math.floor(i / W) % H, Math.floor(i / W / H)];
+    const far = (i, j) => { const a = xyz(i), b = xyz(j); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+    let gapNow = 1, gapTo = 1, focus = -1, origin = 0, shock = null, wasStage = 'play', C;
+    const place = i => { const [x, y, z] = xyz(i); if (!cube) return [x - (W - 1) / 2, 0, y - (H - 1) / 2]; const k = 1.045 * gapNow; return [(x - (W - 1) / 2) * k, ((H - 1) / 2 - y) * k, ((DD - 1) / 2 - z) * k]; };
+    const inst = (geo, mat, max) => { const x = new T.InstancedMesh(geo, mat, max); x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.count = 0; root.add(x); return x; };
+    const blocks = inst(rounded(1, 1, 1, .13), glaze(), n); blocks.setColorAt(0, new T.Color(1, 1, 1));
+    const spike = r => { const q = new T.CapsuleGeometry(.045, .72, 3, 8); if (r) q[r](Math.PI / 2); return q; };
+    const mines = inst(merge([new T.SphereGeometry(.27, 24, 18), spike(), spike('rotateX'), spike('rotateZ')]), glaze({ roughness: .25 }), g.size.mines); mines.setColorAt(0, new T.Color(1, 1, 1));
+    const poles = inst(merge([new T.CylinderGeometry(.035, .035, .95, 10).translate(-.16, .47, 0), new T.CylinderGeometry(.13, .16, .07, 20).translate(-.16, .035, 0)]), glaze(), n);
+    const tri = new T.Shape(); tri.moveTo(-.13, .93); tri.quadraticCurveTo(.1, .86, .36, .7); tri.quadraticCurveTo(.1, .56, -.13, .5);
+    const cloths = inst(new T.ExtrudeGeometry(tri, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 2, curveSegments: 8 }), glaze(), n);
+    let tray = null;
+    if (!cube) { tray = new T.Mesh(rounded(W + .7, .62, H + .7, .28, 6), glaze({ roughness: .5 })); tray.position.y = -.33; tray.castShadow = tray.receiveShadow = true; root.add(tray); }
+    // Numbers, flag marks and "?" are cards cut from one picture
+    const pic = document.createElement('canvas'); pic.width = 1024; pic.height = 512; const picTex = new T.CanvasTexture(pic); picTex.anisotropy = 8;
+    const drawPic = () => {
+      const x = pic.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 512); x.lineJoin = x.lineCap = 'round'; x.textAlign = 'center';
+      for (let i = 1; i <= ASK; i++) {
+        x.save(); x.translate(i % 8 * 128 + 64, (i >> 3) * 128 + 64); const s = i === ASK ? '?' : String(i);
+        if (i < FLAG || i === ASK) { const big = s.length < 2, b = big ? 33 : 27; x.font = `700 ${big ? 92 : 76}px Figtree,system-ui,sans-serif`; x.strokeStyle = '#0f0'; x.lineWidth = 15; x.strokeText(s, 0, b); x.fillStyle = '#ff0'; x.fillText(s, 0, b); }
+        else { x.strokeStyle = x.fillStyle = '#ff0'; x.beginPath(); if (i === FLAG) { x.lineWidth = 9; x.moveTo(-20, 36); x.lineTo(-20, -34); x.lineTo(28, -14); x.lineTo(-20, 8); x.stroke(); x.fill(); } else { x.lineWidth = 13; x.moveTo(-26, -26); x.lineTo(26, 26); x.moveTo(26, -26); x.lineTo(-26, 26); x.stroke(); } }
+        x.restore();
+      }
+      picTex.needsUpdate = true;
+    };
+    drawPic(); if (document.fonts && document.fonts.load) document.fonts.load('700 92px Figtree', '0123456789?').then(() => { drawPic(); wake(200); }).catch(() => {});
+    const geo = new T.PlaneGeometry(1, 1), glyph = new T.InstancedBufferAttribute(new Float32Array(CARDS), 1), ink = new T.InstancedBufferAttribute(new Float32Array(CARDS * 4), 4);
+    geo.setAttribute('glyph', glyph); geo.setAttribute('ink', ink);
+    const cards = inst(geo, new T.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { map: { value: picTex }, halo: { value: new T.Color() }, haze: { value: new T.Vector3(0, 1, 0) } },
+      vertexShader: `attribute float glyph;attribute vec4 ink;varying vec2 vUv;varying vec4 vI;varying float vZ;
+        void main(){vec2 c=vec2(mod(glyph,8.),3.-floor(glyph/8.));vUv=(c+uv)/vec2(8.,4.);vI=ink;vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);vZ=-p.z;gl_Position=projectionMatrix*p;}`,
+      fragmentShader: `uniform sampler2D map;uniform vec3 halo,haze;varying vec2 vUv;varying vec4 vI;varying float vZ;
+        void main(){vec4 t=texture2D(map,vUv);float a=t.g*vI.a*(1.-haze.z*smoothstep(haze.x,haze.y,vZ));if(a<.01)discard;gl_FragColor=vec4(mix(halo,vI.rgb,t.r),a);}`
+    }), CARDS); cards.castShadow = cards.receiveShadow = false; cards.renderOrder = 5;
+
+    // What the player sees of tile c: is the block gone, and is a mine showing?
+    const gone = c => c.open || c.boom || !!c.show, mineAt = c => c.mine && gone(c);
+    const A = new Float32Array(n), D = new Float64Array(n), G = new Float32Array(n), M = new Float32Array(n), CR = new Float32Array(n * 3), was = new Uint8Array(n);
+    const t0 = performance.now();
+    g.cells.forEach((c, i) => { const [x, y, z] = xyz(i); D[i] = t0 + Math.hypot(x - (W - 1) / 2, y - (H - 1) / 2, z - (DD - 1) / 2) * (cube ? 45 : 22); was[i] = gone(c) ? 1 : 0; });
+    const setGap = v => { gapTo = v; const el = document.getElementById('g3gap'); if (el) el.value = v; wake(900); };
+
+    function paint(i, k) {                              // ease each block towards its colour
+      const c = g.cells[i], [x, y, z] = xyz(i), over = g.stage !== 'play', t = cube ? y / (H - 1) * .6 + (x + z) / (W + DD - 2) * .4 : (x / W + y / H) / 2;
+      let r = C.a.r + (C.b.r - C.a.r) * t, gg = C.a.g + (C.b.g - C.a.g) * t, b = C.a.b + (C.b.b - C.a.b) * t;
+      const mix = (q, w) => { r += (q.r - r) * w; gg += (q.g - gg) * w; b += (q.b - b) * w; };
+      const h = view.hover, f = focus >= 0 ? focus : h >= 0 && g.cells[h].open && !g.cells[h].unknown && g.cells[h].n && !g.cells[h].mine ? h : -1;
+      if (!cube && gone(c)) { mix(C.floor, 1); if (c.boom) mix(C.red, .6); else if (c.defused) mix(C.green, .35); else if (c.mine && c.open) mix(C.amber, .35); else if (c.show) mix(C.red, .22); else if (i === f) mix(C.near, .4); }
+      else if (c.flag && cube) mix(C.red, 1);
+      if (!gone(c) && !over) { if (g.target === i) mix(C.hot, .9); else if (f >= 0 && nb[f].includes(i)) mix(C.near, c.flag && cube ? .18 : .68); else if (h === i && !c.flag) mix(C.hot, .28); }
+      CR[i * 3] += (r - CR[i * 3]) * k; CR[i * 3 + 1] += (gg - CR[i * 3 + 1]) * k; CR[i * 3 + 2] += (b - CR[i * 3 + 2]) * k;
+    }
+    const m4 = new T.Matrix4(), q0 = new T.Quaternion(), qB = new T.Quaternion(), qF = new T.Quaternion(), qN = new T.Quaternion(), ps = new T.Vector3(), sc = new T.Vector3(), col = new T.Color(), up = new T.Vector3(0, 1, 0);
+    const X90 = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2);
+    const FACES = [[0, 0, 1, 0, 0], [0, 0, -1, 0, Math.PI], [1, 0, 0, 0, Math.PI / 2], [-1, 0, 0, 0, -Math.PI / 2], [0, 1, 0, -Math.PI / 2, 0], [0, -1, 0, Math.PI / 2, 0]].map(f => ({ n: f.slice(0, 3), q: new T.Quaternion().setFromEuler(new T.Euler(f[3], f[4], 0)) }));
+    const card = (k, gl, x, y, z, q, s, c, a) => { if (k >= CARDS) return k; m4.compose(ps.set(x, y, z), q, sc.set(s, s, s)); cards.setMatrixAt(k, m4); glyph.setX(k, gl); ink.setXYZW(k, c.r, c.g, c.b, a); return k + 1; };
+
+    const ray = new T.Raycaster(), ndc = new T.Vector2(), inv = new T.Matrix4(), O = new T.Vector3(), V = new T.Vector3();
+    const view = {
+      root, free: cube, hover: -1, hold: true, place, gap: v => { gapTo = v; wake(300); }, origin: () => origin,
+      R: () => cube ? W * 1.045 * gapNow * .81 : Math.hypot(W, H) / 2 + .6,
+      pose() {
+        if (!cube) return [1.02, -.1];
+        const mid = new T.Vector3(), v = new T.Vector3(), q = new T.Quaternion(); g.cells.forEach((c, i) => { if (c.open) mid.add(v.set(...place(i))); });
+        let best = [.52, -.66], top = -1e9;             // the corner view that shows most of the opened area
+        [.52, -.52].forEach(p => [0, 1, 2, 3].forEach(k => { const y = -.66 + k * Math.PI / 2, z = v.copy(mid).applyQuaternion(q.setFromEuler(new T.Euler(p, y, 0, 'XYZ'))).z; if (z > top + .01) { top = z; best = [p, y]; } }));
+        return best;
+      },
+      edges: () => [-1, 1].flatMap(a => [-1, 1].flatMap(b => [-.6, .7].map(y => [a * (W / 2 + .4), y, b * (H / 2 + .4)]))),
+      shadow(b) { const R = this.R(); if (cube) { b.quaternion.identity(); b.position.set(pan.x, pan.y - R * .97, -R * .6); b.scale.set(R * 2.1, R * .34, 1); } else { b.quaternion.copy(S.rig.quaternion).multiply(X90); b.position.set(0, -1.1, .4).applyQuaternion(S.rig.quaternion).add(S.rig.position); b.scale.set(W * 1.45, H * 1.45, 1); } },
+      theme() {
+        C = { a: lin(P.a), b: lin(P.b), floor: lin(P.floor), near: lin(P.near), hot: lin(P.hot), mine: lin(P.mine), red: lin('#e02d2d'), green: lin('#10b981'), amber: lin('#f59e0b'), num: P.num.map(h => new T.Color(h)), ask: new T.Color(P.ask), white: new T.Color('#fff') };
+        cards.material.uniforms.halo.value.set(P.halo); cloths.material.color.copy(C.red); poles.material.color.copy(lin(DARK() ? '#eef6f3' : '#0f5e57')); if (tray) tray.material.color.copy(lin(P.tray));
+      },
+      sync() {
+        const now = performance.now(); if (g.target != null) origin = g.target;
+        const boom = g.cells.findIndex(c => c.boom), ended = g.stage !== wasStage; if (boom >= 0) origin = boom;
+        g.cells.forEach((c, i) => { const v = gone(c) ? 1 : 0; if (v !== was[i] || ended) { was[i] = v; D[i] = Math.max(D[i], now + far(i, origin) * (ended ? 70 : 55)); } });
+        if (ended) { wasStage = g.stage; focus = -1; if (!reducedMotion()) shock = { t: now, soft: g.stage === 'won' }; if (g.stage === 'lost' && cube) setGap(Math.max(gapTo, 1.35)); if (g.stage === 'won' && cube && !reducedMotion()) spin.y = .035; }
+        wake(ended ? 2800 : 1200);
+      },
+      pick(px, py) {                                    // nearest block or number under the pointer
+        ndc.set(px / size.w * 2 - 1, 1 - py / size.h * 2); ray.setFromCamera(ndc, S.cam); S.rig.updateMatrixWorld(); inv.copy(S.rig.matrixWorld).invert();
+        O.copy(ray.ray.origin).applyMatrix4(inv); V.copy(ray.ray.direction).transformDirection(inv);
+        let hit = -1, near = 1e9; const o = [O.x, O.y, O.z], v = [V.x, V.y, V.z];
+        g.cells.forEach((c, i) => {
+          const off = gone(c); if (off && (c.mine || c.unknown || !c.n)) return;
+          const p = place(i); let t = -1;
+          if (off && cube) { const e = p.map((a, k) => a - o[k]), b = e[0] * v[0] + e[1] * v[1] + e[2] * v[2]; if (e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - b * b < .078) t = b; }
+          else {
+            const hy = cube ? .48 : off ? .05 : BH / 2, m = [p[0], cube ? p[1] : hy, p[2]], e = [.48, hy, .48]; let a = -1e9, b = 1e9;
+            for (let k = 0; k < 3; k++) { const s = (m[k] - e[k] - o[k]) / v[k], u = (m[k] + e[k] - o[k]) / v[k]; a = Math.max(a, Math.min(s, u)); b = Math.min(b, Math.max(s, u)); }
+            if (a <= b && b > 0) t = a;
+          }
+          if (t > 0 && t < near) { near = t; hit = i; }
+        });
+        return hit;
+      },
+      tap(i, flag) {                                    // a tap on a number keeps its neighbours lit (there is no hover on a phone)
+        if (i < 0 || g.stage !== 'play') { focus = -1; return; }
+        if (g.cells[i].open) { focus = focus === i ? -1 : i; return; }
+        focus = -1; if (flag) msFlag(i); else { this.hover = -1; msFlip(i); }
+      },
+      key(k) { const h = this.hover; if (k === 'e' && cube) { setGap(gapTo > 1.3 ? 1 : 2); return true; } if (h < 0 || g.cells[h].open) return false; if (k === 'f') msFlag(h); else if (k === 'enter' || k === ' ') msFlip(h); else return false; return true; },
+      grab: () => false, lift() {}, drag() {}, drop() {},
+      step(now, dt, calm) {
+        const e = calm ? 1 : 1 - Math.exp(-dt * 11), fast = calm ? 1 : 1 - Math.exp(-dt * 16); let nM = 0, nC = 0, nF = 0, busy = false;
+        if (Math.abs(gapTo - gapNow) > .001) { gapNow += (gapTo - gapNow) * (calm ? 1 : 1 - Math.exp(-dt * 10)); fit(); busy = true; }
+        const D0 = dist / zoom, R = this.R(); cards.material.uniforms.haze.value.set(D0 - R * .5, D0 + R, cube ? .5 : 0);
+        qB.copy(S.rig.quaternion).invert(); qF.setFromAxisAngle(up, -yaw); qN.copy(qF).multiply(X90);
+        const st = shock ? (now - shock.t) / 1000 : 9; if (st > 2.8) shock = null; else busy = true;
+        const so = shock ? place(origin) : null, over = g.stage !== 'play', lost = g.stage === 'lost', won = g.stage === 'won'; if (g.cells.some(c => c.boom) && !over) busy = true;
+        for (let i = 0; i < n; i++) {
+          const c = g.cells[i], goal = gone(c) ? 1 : 0, mg = mineAt(c) ? 1 : 0;
+          if (now >= D[i] || calm) { G[i] += (1 - G[i]) * e; A[i] += (goal - A[i]) * e; M[i] += (mg - M[i]) * e; }
+          if (Math.abs(goal - A[i]) > .01 || G[i] < .99) busy = true;
+          paint(i, fast);
+          let [x, y, z] = place(i); const a = A[i] > .985 ? 1 : A[i], gr = G[i];
+          if (shock) {                                  // a shock wave: big when a mine wins, gentle when you do
+            const o = won && !cube ? (xyz(i)[0] + xyz(i)[1]) * .8 : far(i, origin), u = st - o * .055;
+            if (u > 0) { const w = Math.exp(-u * 4.2) * Math.sin(u * 13) * (shock.soft ? .3 : .5) / (1 + (shock.soft ? 0 : o * .22)); if (!cube) y += Math.abs(w) * 1.1; else { const l = Math.max(.6, Math.hypot(x - so[0], y - so[1], z - so[2])); x += (x - so[0]) / l * w; y += (y - so[1]) / l * w; z += (z - so[2]) / l * w; } }
+          }
+          const shy = lost && cube && !c.mine && !c.flag && !c.open ? 1 - .62 * Math.min(1, Math.max(0, (now - D[i]) / 500)) : 1;
+          if (cube) { ps.set(x, y, z); sc.setScalar(Math.max(.0001, .97 * gr * shy * (1 - a) * (this.hover === i && !c.open && !over ? 1.03 : 1))); }
+          else { const h = BH + (.1 - BH) * a; ps.set(x, y + h / 2, z); sc.set(.93 * gr + .001, h * gr + .001, .93 * gr + .001); }
+          m4.compose(ps, q0, sc); blocks.setMatrixAt(i, m4); blocks.setColorAt(i, col.setRGB(CR[i * 3], CR[i * 3 + 1], CR[i * 3 + 2]));
+          if (M[i] > .02) {
+            const s = M[i] * (c.boom ? 1.25 + (over || calm ? 0 : .12 * Math.sin(now / 130)) : 1) * (cube ? 1 : .85);
+            m4.compose(ps.set(x, cube ? y : .1 + .36 * s, z), q0, sc.setScalar(s)); mines.setMatrixAt(nM, m4); mines.setColorAt(nM++, c.boom ? C.red : c.defused ? C.green : c.open ? C.amber : C.mine);
+          }
+          if (c.open && !c.mine && (c.n || c.unknown) && A[i] > .3) {
+            const s = Math.min(1, (A[i] - .3) / .6), left = c.unknown || nb[i].some(j => !g.cells[j].open && !g.cells[j].flag), al = over ? (cube ? (won ? .16 : .4) : .6) : !cube || left || i === focus ? 1 : .42;
+            const gl = c.unknown ? ASK : c.n, tone = c.unknown ? C.ask : C.num[Math.min(c.n, 8) - 1];
+            nC = cube ? card(nC, gl, x, y, z, qB, (i === this.hover || i === focus ? 1.12 : .9) * s, tone, al) : card(nC, gl, x, y + .115, z, qN, .84 * s, tone, al);
+          }
+          if (c.flag && !gone(c)) {
+            const bad = lost && !c.mine;
+            if (!cube) { m4.compose(ps.set(x, y + BH, z), qF, sc.setScalar(1.1 * gr + .001)); poles.setMatrixAt(nF, m4); cloths.setMatrixAt(nF++, m4); if (bad) nC = card(nC, CROSS, x, y + BH + .6, z, qB, 1, C.white, 1); }
+            else FACES.forEach(f => { const h = .492 * gr; nC = card(nC, bad ? CROSS : FLAG, x + f.n[0] * h, y + f.n[1] * h, z + f.n[2] * h, f.q, .62 * gr + .001, C.white, 1); });
+          }
+        }
+        blocks.count = n; mines.count = nM; cards.count = nC; poles.count = cloths.count = nF;
+        [blocks, mines, cards, poles, cloths].forEach(o => { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }); glyph.needsUpdate = ink.needsUpdate = true;
+        return busy;
+      }
+    };
+    view.theme(); for (let i = 0; i < n; i++) paint(i, 1);
+    return view;
+  }
+
+  /* ----- Tower of Hanoi ----- */
+  function hanoiView(g) {
+    const RMAX = 1.5, GAP = 3.3, PR = .13, n = g.n, H3 = .44, TOP = n * H3 + .42, HOVER = TOP + .22, MID = -(HOVER + H3 - .5) / 2, root = new T.Group(), body = new T.Group(); root.add(body); body.position.y = MID;
+    let ring = gamePrefs().ring ?? size.w < 560, spots = [], parts = [], rings = [], cols = [], dragPos = null, near = -1, bad = null, burstAt = 0;
+    const add = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; body.add(m); return m; };
+    const mBase = glaze(), mPeg = glaze({ roughness: .34 }), blue = () => lin(P.near);
+    const labels = ['Pole 1', 'Pole 2', 'Goal'].map(t => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const tex = new T.CanvasTexture(c); tex.anisotropy = 8; const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 80); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 58px Figtree,system-ui,sans-serif'; x.fillText(t, 128, 60); tex.needsUpdate = true; }; draw(); return { tex, draw }; });
+    if (document.fonts && document.fonts.load) document.fonts.load('700 58px Figtree').then(() => { labels.forEach(l => l.draw()); wake(200); }).catch(() => {});
+    const disks = [null, ...Array.from({ length: n }, (_, k) => ({ d: k + 1, m: add(puck(PR + .035, .52 + (RMAX - .52) * k / (n - 1), H3 * .985, .12), glaze({ color: lin(HN_COLORS[k]), roughness: .34, clearcoat: .8 })), p: new T.Vector3(), segs: [], key: '', jig: 0, glow: 0, size: 1, done: null }))];
+    const slot = (p, l) => new T.Vector3(spots[p][0], l * H3, spots[p][1]);
+    const EASE = { out: t => 1 - (1 - t) ** 3, io: t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, drop: t => t < .82 ? (t / .82) ** 2 : 1 - .035 * Math.sin((t - .82) / .18 * Math.PI) };
+    function layout() {                                 // base, poles and rings: poles in a row, or in a triangle (bigger on a phone)
+      parts.forEach(m => { body.remove(m); m.geometry.dispose(); });
+      const z0 = -.32, br = GAP / 1.732 + RMAX + .62; spots = ring ? [[-GAP / 2, .95], [0, .95 - GAP * .866], [GAP / 2, .95]] : [[-GAP, z0], [0, z0], [GAP, z0]];
+      parts = [add(ring ? puck(0, br, .5, .12).translate(0, -.5, 0) : rounded(GAP * 3 + .5, .5, RMAX * 2 + 1.7, .2, 6).translate(0, -.25, 0), mBase)];
+      rings = spots.map(([x, z]) => { const m = add(new T.TorusGeometry(RMAX + .08, .022, 10, 96).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ roughness: .4 })); m.position.set(x, .004, z); m.castShadow = false; parts.push(m); return m; });
+      cols = spots.map(([x, z], i) => {
+        const p = add(new T.CapsuleGeometry(PR, TOP - PR, 8, 32), mPeg); p.position.set(x, (TOP - PR) / 2, z);
+        const l = add(new T.PlaneGeometry(1.12, .35).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: labels[i].tex, transparent: true, depthWrite: false, color: lin(i === 2 ? P.goal : P.label) })); l.castShadow = l.receiveShadow = false; l.position.set(x, .012, z + RMAX + (ring && i === 1 ? .27 : .34));
+        const c = new T.Mesh(new T.CylinderGeometry(RMAX, RMAX, TOP + .5, 24)); c.position.set(x, TOP / 2, z); c.visible = false; body.add(c); parts.push(p, l, c); return c;
+      });
+      disks.slice(1).forEach(o => { o.segs = []; o.key = ''; });
+    }
+    function path(o, to) {                              // up if needed, across, then down (or up) to `to`
+      const far = Math.hypot(to.x - o.p.x, to.z - o.p.z), s = [], y = Math.max(HOVER, o.p.y);
+      if (far > .02) { if (o.p.y < HOVER - .02) s.push({ to: new T.Vector3(o.p.x, HOVER, o.p.z), dur: .2, e: 'out' }); s.push({ to: new T.Vector3(to.x, HOVER, to.z), dur: .16 + far * .035, e: 'io', arc: .3 }); }
+      if (to.y < HOVER - .02) s.push({ to, dur: .14 + Math.sqrt(y - to.y) * .13, e: 'drop' }); else if (far <= .02) s.push({ to, dur: .22, e: 'out' });
+      o.segs = s;
+    }
+    const ray = new T.Raycaster(), ndc = new T.Vector2(), v = new T.Vector3(), cR = new T.Color();
+    const screen = (x, y, z) => { v.set(x, y, z).applyMatrix4(body.matrixWorld).project(S.cam); return [(v.x + 1) / 2 * size.w, (1 - v.y) / 2 * size.h]; };
+    const view = {
+      root, free: false, hover: -1, R: () => 6.6, ring: () => ring,
+      setRing(on) { ring = on; try { localStorage.setItem(GKEY, JSON.stringify({ ...gamePrefs(), ring })); } catch (e) {} layout(); this.sync(true); home(); },
+      pose: () => ring ? [.58, -.1] : [.42, -.14],
+      edges() { const y0 = -.5 + MID, y1 = HOVER + H3 + MID, e = []; if (ring) { for (let i = 0; i < 24; i++) { const a = i / 12 * Math.PI, r = GAP / 1.732 + RMAX + .62; e.push([Math.cos(a) * r, y0, Math.sin(a) * r]); } } else [-1, 1].forEach(a => [-1, 1].forEach(b => e.push([a * (GAP * 1.5 + .25), y0, b * 2.3]))); spots.forEach(([x, z]) => e.push([x, y1, z])); return e; },
+      shadow(b) { b.quaternion.copy(S.rig.quaternion).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2)); b.position.set(0, MID - .75, .5).applyQuaternion(S.rig.quaternion).add(S.rig.position); b.scale.set(ring ? 10.8 : 15, ring ? 10.8 : 7.4, 1); },
+      theme() { mBase.color.copy(lin(P.tray)); mPeg.color.copy(lin(P.peg)); },
+      sync(now) {                                       // send every disk to where the game says it is
+        g.pegs.forEach((peg, p) => peg.forEach((d, l) => {
+          const o = disks[d], up = g.sel === p && l === peg.length - 1 && g.stage === 'play'; if (up && dragPos) { o.key = 'drag'; return; }
+          const at = up && g.target != null ? g.target : p, key = up ? 'up' + at : p + ':' + l; if (o.key === key) return;
+          o.key = key; const to = up ? new T.Vector3(spots[at][0], HOVER, spots[at][1]) : slot(p, l); if (now === true) { o.segs = []; o.p.copy(to); } else path(o, to);
+        })); wake(900);
+      },
+      slide(d) { const o = disks[d]; if (!o.segs.length) return Promise.resolve(); return Promise.race([new Promise(ok => o.done = ok), new Promise(ok => setTimeout(ok, 1600))]); },
+      no(p, d) { bad = { p, t: performance.now() }; disks[d].jig = performance.now(); wake(900); },
+      burst() {
+        const list = disks.slice(1).sort((a, b) => b.p.y - a.p.y || a.p.x - b.p.x); g.burst = true;
+        if (reducedMotion()) { list.forEach(o => o.size = 0); return wake(200); }
+        const t = performance.now(); burstAt = t; list.forEach((o, i) => { o.pop = t + i * 420; setTimeout(() => { if (ms !== g || !S.cv.isConnected) return; const r = S.cv.getBoundingClientRect(), [x, y] = screen(o.p.x, o.p.y, o.p.z); emojiBurst({ left: r.left + x - 40, top: r.top + y - 12, width: 80, height: 24 }, ['💥'], 10); }, i * 420 + 250); });
+        wake(list.length * 420 + 900);
+      },
+      pick(x, y) { S.rig.updateMatrixWorld(true); ndc.set(x / size.w * 2 - 1, 1 - y / size.h * 2); ray.setFromCamera(ndc, S.cam); const h = ray.intersectObjects(cols)[0]; return h ? cols.indexOf(h.object) : -1; },
+      tap(p) { if (p >= 0) hnTap(p); else if (g.sel !== null) hnTap(g.sel); },
+      key(k) { if (k >= '1' && k <= '3' && k.length === 1) { hnTap(k - 1); return true; } return false; },
+      grab: p => p >= 0 && g.stage === 'play' && !g.busy && (g.sel !== null || g.pegs[p].length > 0),
+      lift(p) { if (g.sel === null) hnTap(p); },
+      drag(x, y) {                                      // the disk glides over the poles, pulled towards the one nearest the pointer
+        if (g.sel === null) return; S.rig.updateMatrixWorld(true);
+        const d = spots.map(([a, b]) => { const p = screen(a, 0, b), q = screen(a, HOVER + H3, b), dx = q[0] - p[0], dy = q[1] - p[1], t = Math.min(1, Math.max(0, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - p[0] - t * dx, y - p[1] - t * dy); });
+        const w = d.map(q => 1 / (q + 10) ** 3), s = w[0] + w[1] + w[2]; near = d.indexOf(Math.min(...d)); dragPos = new T.Vector3(spots.reduce((a, p, i) => a + p[0] * w[i] / s, 0), HOVER + .1, spots.reduce((a, p, i) => a + p[1] * w[i] / s, 0));
+        const o = disks[hnTop(g, g.sel)]; o.key = 'drag'; o.segs = [];
+      },
+      drop(ok) { const p = near; dragPos = null; near = -1; if (g.sel !== null) hnTap(ok < 0 || p < 0 ? g.sel : p); },
+      step(now, dt, calm) {
+        const k = calm ? 1 : 1 - Math.exp(-dt * 16), top = g.sel !== null ? hnTop(g, g.sel) : 0; let busy = false;
+        disks.slice(1).forEach(o => {
+          const s = o.segs[0];
+          if (s) { s.from = s.from || o.p.clone(); s.t = calm ? 1 : Math.min(1, (s.t || 0) + dt / s.dur); o.p.lerpVectors(s.from, s.to, EASE[s.e](s.t)); if (s.arc) o.p.y += Math.sin(s.t * Math.PI) * s.arc; if (s.t >= 1) { o.p.copy(s.to); o.segs.shift(); } busy = true; }
+          if (!o.segs.length && o.done) { o.done(); o.done = null; }
+          if (dragPos && o.d === top) { o.p.lerp(dragPos, k); busy = true; }
+          let x = o.p.x, y = o.p.y; if (o.d === top && !calm && !o.segs.length) { y += Math.sin(now / 420) * .035; busy = true; }
+          if (o.jig) { const t = (now - o.jig) / 1000; if (t > .5) o.jig = 0; else { x += Math.sin(t * 42) * .09 * (1 - t * 2); busy = true; } }
+          if (o.pop) { const t = (now - o.pop) / 550; if (t >= 1) { o.size = 0; o.pop = 0; } else { if (t > 0) o.size = t < .5 ? 1 + t * .6 : Math.max(0, 1.3 * (2 - 2 * t)); busy = true; } }
+          const h = this.hover, lit = h >= 0 && g.sel === null && g.stage === 'play' && !g.busy && hnTop(g, h) === o.d ? .14 : 0; o.glow += (lit - o.glow) * k; if (Math.abs(lit - o.glow) > .01) busy = true;
+          o.m.material.emissive.copy(o.m.material.color); o.m.material.emissiveIntensity = o.glow; o.m.position.set(x, y, o.p.z); o.m.scale.setScalar(Math.max(o.size, .0001)); o.m.visible = o.size > 0;
+        });
+        if (bad && now - bad.t > 700) bad = null; if (bad) busy = true;
+        rings.forEach((r, i) => {
+          const t = g.target != null ? g.target : g.sel !== null ? (dragPos ? near : this.hover) : -1, on = t === i && i !== g.sel, no = bad && bad.p === i || on && hnTop(g, i) && hnTop(g, i) < top;
+          const c = no ? '#ff4a35' : on ? P.near : i === 2 ? P.goal : P.ring, big = c === P.ring ? 1 : 1.9; cR.copy(lin(c));
+          r.material.color.lerp(cR, k); r.material.emissive.lerp(cR.multiplyScalar(c === P.ring ? 0 : .7), k); r.scale.y += (big - r.scale.y) * k; if (Math.abs(big - r.scale.y) > .01) busy = true;
+        });
+        return busy;
+      }
+    };
+    layout(); view.theme(); view.sync(true); if (g.burst) disks.slice(1).forEach(o => o.size = 0);
+    return view;
+  }
+
+  /* ----- coming and going ----- */
+  function clear() {
+    if (K) { S.rig.remove(K.root); K.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { [o.material.map, o.material.uniforms && o.material.uniforms.map.value].forEach(t => t && t.dispose()); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); }); }
+    K = null; game = null;
+  }
+  function place3D(g) {
+    box = document.getElementById('g3box'); if (!box) return;
+    if (!S) setup();
+    box.textContent = ''; box.appendChild(S.cv); size.w = box.clientWidth || 1; size.h = box.clientHeight || 1;
+    S.cv.setAttribute('aria-label', g.kind === 'hanoi' ? 'Tower of Hanoi in 3D. Press 1, 2 or 3 to pick a pole. The 2D view can be played with a screen reader.' : 'Minesweeper in 3D. The 2D view can be played with the keyboard or a screen reader.');
+    if (game !== g || !K) { clear(); game = g; P = LOOK[DARK() ? 'dark' : 'light']; K = g.kind === 'hanoi' ? hanoiView(g) : minesView(g); S.rig.add(K.root); theme(); resize(); home(); }
+    else { resize(); K.sync(); }
+    wake(1200);
+    const gap = document.getElementById('g3gap'); if (gap && K.gap) gap.oninput = () => K.gap(+gap.value);
+    const reset = document.getElementById('g3home'); if (reset) reset.onclick = home;
+    const lay = [...document.querySelectorAll('[data-g3ring]')], mark = () => lay.forEach(b => { const on = (b.dataset.g3ring === '1') === K.ring(); b.className = SEG(on); b.setAttribute('aria-pressed', on); });
+    if (lay.length && K.ring) { mark(); lay.forEach(b => b.onclick = () => { if (!g.busy) { K.setRing(b.dataset.g3ring === '1'); mark(); } }); }
+  }
+  const SEG = on => `px-3 py-1.5 rounded-md text-sm font-medium transition ${on ? 'bg-brand text-white' : 'hover:bg-black/5 dark:hover:bg-white/10'}`;
+  const on = g => !!(K && game === g && g.dim === '3d');
+  return {
+    SEG, on, load,
+    mount(g) {
+      load().then(() => { if (ms === g && g.dim === '3d') place3D(g); }).catch(() => {
+        if (ms !== g || g.dim !== '3d') return;
+        notify('The 3D view couldn’t load here, so this is the 2D version.');
+        if (g.size && g.size.d > 1) playMines(g.deck, g.mode, g.bankIds, '2d'); else { g.dim = '2d'; renderGames(); }   // (a cube has no 2D view)
+      });
+    },
+    sync: g => { if (on(g)) K.sync(); },
+    slide: d => K.slide(d), no: (p, d) => { if (K && K.no) K.no(p, d); }, burst: () => K.burst(),
+    close: () => { if (S) clear(); },
+    // The box, and the row of view controls under it
+    html: g => `<div id="g3box" class="relative rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 bg-gradient-to-b from-[#eaf4f1] to-[#bfdad3] dark:from-[#1d2f29] dark:to-[#0f1815]" style="height:clamp(320px,62vh,600px)"><p class="absolute inset-0 grid place-items-center text-sm opacity-60">Loading the 3D view…</p></div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3">
+        ${g.size && g.size.d > 1 ? '<label class="flex items-center gap-3 text-sm font-medium flex-1 min-w-[11rem]">Spread<input id="g3gap" type="range" min="1" max="2.4" step="0.01" value="1" class="flex-1 accent-teal-700 h-9"></label>' : ''}
+        ${g.kind === 'hanoi' ? `<div role="group" aria-label="Pole layout" class="inline-flex rounded-lg border border-black/15 dark:border-white/15 p-0.5"><button data-g3ring="0">Row</button><button data-g3ring="1">Ring</button></div>` : ''}
+        <button id="g3home" class="${btnGhost} !py-1.5 text-sm ml-auto">Reset view</button>
+      </div>`
+  };
+})();
+// The 2D / 3D switch shown during a game. A cube only exists in 3D, so it just says so.
+const dimSwitch = g => g.size && g.size.d > 1 ? '<span class="px-2.5 py-1 rounded-full bg-brand/10 dark:bg-brand-light/10 text-brand dark:text-brand-light text-sm font-medium">3D Cube · Beta</span>'
+  : `<div role="group" aria-label="View" class="inline-flex rounded-lg border border-black/15 dark:border-white/15 p-0.5">${[['2d', '2D'], ['3d', '3D <span class="opacity-70 font-normal">Beta</span>']].map(([v, l]) => `<button data-dim="${v}" aria-pressed="${g.dim === v}" class="${G3.SEG(g.dim === v)}">${l}</button>`).join('')}</div>`;
+function bindDimSwitch(g) {
+  $app.querySelectorAll('[data-dim]').forEach(b => b.onclick = () => {
+    if (g.busy || g.dim === b.dataset.dim) return;
+    g.dim = b.dataset.dim; if (games) { games.dim = g.dim; if (g.dim === '3d' && g.kind === 'mines') games.shape = 'board'; }
+    try { localStorage.setItem(GKEY, JSON.stringify({ ...gamePrefs(), dim: g.dim })); } catch (e) {}
+    if (g.kind === 'hanoi') renderHanoi(); else renderMines();
   });
 }
 
