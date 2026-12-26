@@ -2862,11 +2862,12 @@ function renderMatch() {
        3 wrong answers end the game. Win = every safe tile flipped and every
        mine flagged or defused.
      Hardcore: every flip asks a question first. Right: the tile flips
-       normally. Wrong on a safe tile: it flips as "?" (no number). A mine
-       asks 3 questions in all (the flip question is the 1st); each wrong
-       answer costs 1 of 3 hearts. 25 flags at most. The win is claimed with
-       the Check button once 20 mines are flagged/found: wrong flags cost a
-       heart (so moving one flag around to find the last mine isn't free).
+       normally. Wrong on a safe tile: it flips as "?" (no number). The flip
+       question never costs a heart. If it was a mine, 2 mine questions
+       follow, and each wrong answer to those costs 1 of 3 hearts. 25 flags
+       at most. The win is claimed with the Check button once 20 mines are
+       flagged/found: checking with any wrong flag costs 1 heart (so moving
+       one flag around to find the last mine isn't free). Nothing else does.
    Both: one random safe tile (an empty "0" one when possible) is flipped at
    the start; flipped tiles can't be flipped again; flagged tiles can't be
    flipped until unflagged; a 0 opens its neighbours (Hardcore: only after a
@@ -2888,10 +2889,13 @@ function renderMatch() {
        stays and a heart is lost.
      Hardcore+: like Hardcore with 6 disks and 3 hearts.
 
-   Both can be shown in 2D or 3D (Beta): see "3D view" below. */
+   Both can be shown in 2D or 3D (Beta): see "3D view" below. 3D Minesweeper
+   can also be a cube. Cubes are dealt so they never need a guess, and in
+   Hardcore a "?" can be answered again to win its number back (msWinBack). In Normal, the Hint
+   button asks 1 question; a right answer lights up 1 random safe block. */
 const MS_N = 12, MS_HEARTS = 3, MS_HOLD = 450, GKEY = 'deckly:games';
 // Minesweeper boards, w x h x d tiles. The cube is 3D only: its numbers count mines in up to 26 neighbours.
-const MS_BOARDS = { board: { w: MS_N, h: MS_N, d: 1, mines: 20, flags: 25 }, cube: { w: 6, h: 6, d: 6, mines: 25, flags: 30 } };
+const MS_BOARDS = { board: { w: MS_N, h: MS_N, d: 1, mines: 20, flags: 25 }, cube: { w: 6, h: 6, d: 6, mines: 20, flags: 25 } };
 let games = null;     // picker: {folderId, picked, game, mode, dim, shape}
 let ms = null;        // minesweeper game state
 const gamePrefs = () => { try { return JSON.parse(localStorage.getItem(GKEY)) || {}; } catch (e) { return {}; } };
@@ -2905,7 +2909,7 @@ function startGames(folderId) {
   const keep = games && games.folderId === folderId ? games.picked.filter(id => list.some(d => d.id === id)) : null;
   games = { folderId, picked: keep && keep.length ? keep : list.map(d => d.id), game: ['match', 'hanoi', 'write', 'tf'].includes(p.game) ? p.game : 'mines', mode: ['hard', 'hardplus'].includes(p.mode) ? p.mode : 'normal',
     src: p.src === 'bank' ? 'bank' : 'cards', bankIds: Array.isArray(p.bankIds) ? p.bankIds : p.bankId ? [p.bankId] : [],
-    dim: p.dim === '3d' ? '3d' : '2d', shape: p.shape === 'board' ? 'board' : 'cube' };
+    dim: p.dim === '3d' ? '3d' : '2d', shape: MS_BOARDS[p.shape] ? p.shape : 'cube' };
   ms = null;
   go('games');
 }
@@ -3053,7 +3057,7 @@ function renderGames() {
     </div>` : ''}
     ${g.game === 'mines' && g.dim === '3d' ? `<p class="font-medium mt-6 mb-2">Shape</p>
     <div class="grid grid-cols-2 gap-3">
-      ${choice('data-gshape', 'cube', g.shape, 'Cube', `${MS_BOARDS.cube.w}×${MS_BOARDS.cube.h}×${MS_BOARDS.cube.d}. Dig inwards: numbers count mines on every side, up to 26 blocks.`)}
+      ${choice('data-gshape', 'cube', g.shape, 'Cube', `${MS_BOARDS.cube.w}×${MS_BOARDS.cube.h}×${MS_BOARDS.cube.d}. Dig inwards: numbers count mines on every side. You can always solve it by looking at one number at a time.`)}
       ${choice('data-gshape', 'board', g.shape, 'Board', `The classic ${MS_N}×${MS_N} board, built from 3D blocks.`)}
     </div>` : ''}
     ${g.game === 'hanoi' ? `<p class="font-medium mt-6 mb-2">Mode</p>
@@ -3065,8 +3069,8 @@ function renderGames() {
     <p class="text-sm opacity-60 mt-3">Tap the pole to take a disk from, then the pole to put it on. A bigger disk can never go on a smaller one. Get the whole tower onto the third pole to win.</p>` : ''}
     ${g.game === 'mines' ? `<p class="font-medium mt-6 mb-2">Mode</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${b3.d > 1 ? `${b3.w}×${b3.h}×${b3.d} cube` : `${b3.w}×${b3.h} board`}, ${b3.mines} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.`)}
-      ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”). A mine takes 3 questions and each wrong answer costs a heart (${MS_HEARTS} hearts). ${b3.flags} flags. Flag all ${b3.mines} mines, then press Check.`)}
+      ${choice('data-gmode', 'normal', g.mode, 'Normal', `${b3.d > 1 ? `${b3.w}×${b3.h}×${b3.d} cube` : `${b3.w}×${b3.h} board`}, ${b3.mines} mines. Flip a mine and you get 3 tries at a question to defuse it. Flag every mine and flip every safe tile to win.${b3.d > 1 ? ' Stuck? Answer a question for a hint.' : ''}`)}
+      ${choice('data-gmode', 'hard', g.mode === 'hardplus' ? 'hard' : g.mode, 'Hardcore', `Answer a question for every flip (wrong = the tile shows “?”${b3.d > 1 ? ', and you can answer again later to win its number back' : ''}). Flipping never costs a heart, but a mine then asks 2 questions, and each wrong answer to those does (${MS_HEARTS} hearts). ${b3.flags} flags. Flag all ${b3.mines} mines, then press Check (a wrong flag costs a heart).`)}
     </div>
     <p class="text-sm opacity-60 mt-3">Click to flip, right-click to flag. On a touchscreen, tap to flip and press and hold to flag.${g.dim === '3d' ? ' Drag to turn, scroll or pinch to zoom.' : ''}</p>` : ''}
     ${!cardOnly ? `
@@ -3232,44 +3236,45 @@ function msDeal(size, nb) {
   const pool = outside.length ? outside : zeros.length ? zeros : safe;
   return { cells, start: pool[Math.floor(Math.random() * pool.length)] };
 }
-/* Can the whole field be worked out from `start` without guessing? Plays it with
-   three rules: a number whose mines are all known makes the rest safe; a number
-   with as many hidden tiles as missing mines makes them all mines; and two
-   numbers sharing tiles are compared (if A needs k more mines than B and has
-   exactly k tiles B doesn't, those are mines and B's own tiles are safe). */
+/* Can the whole field be worked out from `start` without guessing, looking at
+   one number at a time? A number whose mines are all known makes its other
+   hidden tiles safe; a number with as many hidden tiles as missing mines makes
+   them all mines. Fields that need two numbers compared don't pass: with up to
+   26 neighbours each, that is too hard to do by eye. */
 function msSolvable({ cells, start }, nb, total) {
   const n = cells.length, open = new Uint8Array(n), known = new Uint8Array(n);
-  let todo = [start], left = n - total;
-  while (todo.length) {
+  let todo = [start], left = n - total, found = true;
+  while (found) {
     while (todo.length) { const i = todo.pop(); if (open[i]) continue; open[i] = 1; left--; if (!cells[i].n) todo.push(...nb[i].filter(j => !open[j])); }
     if (!left) return true;
-    const safe = new Set(); let found = true;
-    while (found && !safe.size) {
-      found = false; const cons = [], at = cells.map(() => []);
-      cells.forEach((c, i) => {
-        if (!open[i] || !c.n) return;
-        const u = nb[i].filter(j => !open[j] && !known[j]), k = c.n - nb[i].filter(j => known[j]).length;
-        if (!u.length) return;
-        if (!k) u.forEach(j => safe.add(j)); else if (k === u.length) { u.forEach(j => known[j] = 1); found = true; }
-        else { u.forEach(j => at[j].push(cons.length)); cons.push({ u, k, s: new Set(u) }); }
-      });
-      if (safe.size || found) continue;
-      cons.forEach((A, a) => new Set(A.u.flatMap(j => at[j])).forEach(b => {
-        const B = cons[b], only = b === a || A.k < B.k ? null : A.u.filter(j => !B.s.has(j));
-        if (!only || only.length !== A.k - B.k) return;
-        only.forEach(j => { if (!known[j]) { known[j] = 1; found = true; } });
-        B.u.forEach(j => { if (!A.s.has(j)) safe.add(j); });
-      }));
-    }
-    todo = [...safe];
+    found = false;
+    cells.forEach((c, i) => {
+      if (!open[i] || !c.n) return;
+      const u = nb[i].filter(j => !open[j] && !known[j]), k = c.n - nb[i].filter(j => known[j]).length;
+      if (!u.length) return;
+      if (!k) { todo.push(...u); found = true; } else if (k === u.length) { u.forEach(j => known[j] = 1); found = true; }
+    });
   }
   return false;
+}
+// A cube that never needs a guess (msSolvable) and doesn't give away too much:
+// of the ones found, takes the first that opens at most 45% of its safe blocks for free (or else the one that opens least).
+function msDealCube(size, nb) {
+  let best = null, least = Infinity, deal;
+  for (let k = 0; k < 600; k++) {
+    deal = msDeal(size, nb);
+    if (!msSolvable(deal, nb, size.mines)) continue;
+    const seen = new Set([deal.start]);
+    seen.forEach(i => { if (!deal.cells[i].n) nb[i].forEach(j => seen.add(j)); });   // (a Set also visits what is added on the way)
+    if (seen.size <= (nb.length - size.mines) * .45) return deal;
+    if (seen.size < least) { least = seen.size; best = deal; }
+  }
+  return best || deal;
 }
 function playMines(deck, mode, bankIds = null, dim = '2d', shape = 'board') {
   if (ms) clearInterval(ms.timerId);
   const size = MS_BOARDS[dim === '3d' ? shape : 'board'], nb = Array.from({ length: size.w * size.h * size.d }, (_, i) => msNb(i, size));
-  let deal = msDeal(size, nb);
-  if (size.d > 1) for (let k = 0; k < 40 && !msSolvable(deal, nb, size.mines); k++) deal = msDeal(size, nb);   // cube: never needs a guess
+  const deal = size.d > 1 ? msDealCube(size, nb) : msDeal(size, nb);
   const cells = deal.cells;
   ms = { kind: 'mines', dim, intro: dim === '3d', shape, size, stage: 'play', mode, deck, ...gameQuestions(deck, bankIds), bag: [], lastQ: null, cells, hearts: MS_HEARTS, busy: false,
     startedAt: Date.now() + (dim === '3d' ? 1e9 : 0), endedAt: 0, msg: '', flagHint: false, timerId: 0 };
@@ -3405,6 +3410,7 @@ async function msFlip(i) {
     if (!g.flagHint) { g.flagHint = true; notify('That tile is flagged. Unflag it first (right-click, or press and hold).'); }
     return;
   }
+  if (g.mode === 'normal') g.msg = '';                // (an old hint message)
   g.busy = true; g.target = i; msPaint();
   try {
     if (g.mode === 'normal') {
@@ -3420,21 +3426,19 @@ async function msFlip(i) {
       return;
     }
     // Hardcore: every flip needs a question first
-    const ok = await msAsk({ title: 'Answer to flip this tile', sub: 'Wrong answer: a safe tile flips as “?” and a mine still goes off.',
+    const ok = await msAsk({ title: 'Answer to flip this tile', sub: `Wrong answer: a safe tile flips as “?”${g.size.d > 1 ? ' (click it later to try again)' : ''} and a mine still goes off. No heart lost either way.`,
       after: right => !c.mine ? { note: right ? 'The tile flips.' : 'The tile flips as “?”.' }
-        : !right && g.hearts <= 1 ? { note: 'It was a mine, and you lost your last heart. Game over.' }
-        : { note: (right ? 'But it was a mine! ' : 'It was a mine! You lose a heart. ') + '2 more questions.', more: true } });
+        : { note: (right ? 'But it was a mine! ' : 'It was a mine! ') + '2 mine questions. Wrong answers now cost hearts.', more: true } });
     if (ok === null || ms !== g) return;
     if (!c.mine) {
       if (ok) msOpen(i); else { c.open = true; c.unknown = true; }
       return;
     }
     c.boom = true; msPaint();
-    if (!ok && msLoseHeart()) return;
-    for (let k = 2; k <= 3; k++) {
-      const ok2 = await msAsk({ title: '💣 It was a mine!', sub: `Question ${k} of 3. Each wrong answer costs a heart.`,
+    for (let k = 1; k <= 2; k++) {                     // only these can cost hearts
+      const ok2 = await msAsk({ title: '💣 It was a mine!', sub: `Mine question ${k} of 2. A wrong answer costs a heart.`,
         after: right => !right && g.hearts <= 1 ? { note: 'You lost your last heart. Game over.' }
-          : { note: (right ? '' : 'You lose a heart. ') + (k < 3 ? '1 more question.' : 'The mine is flipped and counts as found.'), more: k < 3 } });
+          : { note: (right ? '' : 'You lose a heart. ') + (k < 2 ? '1 more question.' : 'The mine is flipped and counts as found.'), more: k < 2 } });
       if (ok2 === null || ms !== g) return;
       if (!ok2 && msLoseHeart()) return;
     }
@@ -3446,6 +3450,43 @@ async function msFlip(i) {
     }
   }
 }
+/* Cube, Hardcore: a "?" can be clicked to answer another question. Right: its
+   number shows (a 0 opens its neighbours). Wrong: it stays "?", no heart lost,
+   and it can be tried again, so a cube can never become unsolvable for good. */
+async function msWinBack(i) {
+  const g = ms, c = g.cells[i];
+  if (g.stage !== 'play' || g.busy || !c.unknown || g.size.d < 2) return;
+  g.busy = true; g.target = i;
+  try {
+    const ok = await msAsk({ title: 'Answer to see this number', sub: 'A wrong answer costs nothing. You can try again.',
+      after: right => ({ note: right ? 'The number is back.' : 'It stays “?” for now.' }) });
+    if (!ok || ms !== g) return;
+    c.unknown = c.open = false; msOpen(i);             // (msOpen flips it as if answered right the first time)
+  } finally {
+    if (ms === g) { g.busy = false; g.target = null; if (g.stage === 'play') msPaint(); }
+  }
+}
+// Cube, Normal: 1 question; a right answer lights up 1 random safe block (gold, until it is flipped)
+async function msHint() {
+  const g = ms;
+  if (!g || g.stage !== 'play' || g.busy || g.mode !== 'normal' || g.size.d < 2 || g.startedAt > Date.now()) return;
+  const safe = () => g.cells.map((c, i) => i).filter(i => { const c = g.cells[i]; return !c.mine && !c.open && !c.hint; });
+  if (!safe().length) return;
+  g.busy = true; g.msg = ''; msPaint();
+  let show = -1;
+  try {
+    const ok = await msAsk({ title: '💡 Answer to get a hint', sub: 'A right answer lights up one safe block.',
+      after: right => ({ note: right ? 'A safe block lights up.' : 'No hint this time. You can ask again.' }) });
+    if (ok === null || ms !== g) return;
+    if (!ok) { g.msg = 'No hint this time.'; return; }
+    const all = safe(), free = all.filter(i => !g.cells[i].flag), pool = free.length ? free : all;   // wrongly flagged ones only when nothing else is left
+    show = pool[Math.floor(Math.random() * pool.length)];
+    g.cells[show].hint = true;
+    g.msg = g.cells[show].flag ? 'The gold block is safe, so its flag is wrong.' : 'The gold block is safe to flip.';
+  } finally {
+    if (ms === g) { g.busy = false; msPaint(); if (show >= 0) G3.show(show); }
+  }
+}
 function msFlag(i) {
   const g = ms, c = g.cells[i];
   if (g.stage !== 'play' || g.busy || c.open) return;
@@ -3455,7 +3496,7 @@ function msFlag(i) {
   msCheckWin();
   if (g.stage === 'play') msPaint();
 }
-// Hardcore win: claimed with Check once 20 mines are flagged/flipped. Any wrong flag costs a heart.
+// Hardcore win: claimed with Check once every mine is flagged/flipped. Any wrong flag costs a heart.
 function msCheck() {
   const g = ms;
   if (g.stage !== 'play' || g.busy || g.mode !== 'hard' || msFlags(g) + msFound(g) !== g.size.mines) return;
@@ -3506,6 +3547,7 @@ function msPaint() {
     ck.disabled = n !== g.size.mines || g.busy;
     ck.title = n === g.size.mines ? 'Check your flags. A wrong flag costs a heart.' : `Flag ${g.size.mines} mines first (${n} so far)`;
   }
+  const hb = document.getElementById('mshint'); if (hb) hb.disabled = g.busy || !g.cells.some(c => !c.mine && !c.open && !c.hint);
   const m = document.getElementById('msmsg'); if (m) m.textContent = g.msg || '';
 }
 
@@ -3533,11 +3575,13 @@ function renderMines() {
       ${g.cells.map((c, i) => `<button type="button" data-ms="${i}"></button>`).join('')}
     </div>`}
     ${hard && !over ? `<div class="flex items-center gap-3 mt-4"><button id="mscheck" class="${btnPrimary} disabled:opacity-40 disabled:pointer-events-none">Check flags</button><p id="msmsg" class="text-sm font-medium text-red-600 dark:text-red-400" role="status"></p></div>` : ''}
-    <p class="text-sm opacity-60 mt-4">${over ? '' : `Click to flip · Right-click to flag · On a touchscreen, press and hold to flag. ${d3 ? `Drag to turn · Scroll or pinch to zoom · Point at or tap a number to light up the blocks it counts. ${cube ? 'Spread pulls the cube apart so you can reach inside; every cube can be worked out without guessing. ' : ''}` : ''}`}${hard ? `Every flip asks a question. ${g.size.flags} flags. Flag all ${g.size.mines} mines, then press Check flags.` : `Flag every mine and flip every safe tile to win.`}</p>
+    ${cube && !hard && !over ? `<div class="flex items-center gap-3 mt-4"><button id="mshint" class="${btnGhost} shrink-0 disabled:opacity-40 disabled:pointer-events-none">💡 Hint</button><p id="msmsg" class="text-sm font-medium text-brand dark:text-brand-light" role="status"></p></div>` : ''}
+    <p class="text-sm opacity-60 mt-4">${over ? '' : `Click to flip · Right-click to flag · On a touchscreen, press and hold to flag. ${d3 ? `Drag to turn · Scroll or pinch to zoom · Point at or tap a number to light up the blocks it counts. ${cube ? 'Spread pulls the cube apart so you can reach inside; every cube can be worked out without guessing. ' : ''}${cube && !hard ? 'Hint asks 1 question; a right answer lights up a random safe block. ' : ''}${cube && hard ? 'Click a “?” to answer again and win its number back. ' : ''}` : ''}`}${hard ? `Every flip asks a question. You only lose hearts for wrong answers to mine questions, and for checking with a wrong flag. ${g.size.flags} flags. Flag all ${g.size.mines} mines, then press Check flags.` : `Flag every mine and flip every safe tile to win.`}</p>
   </div>`;
   msPaint(); bindDimSwitch(g);
   if (d3) G3.mount(g); else bindMsBoard();
   const ck = document.getElementById('mscheck'); if (ck) ck.onclick = msCheck;
+  const hb = document.getElementById('mshint'); if (hb) hb.onclick = msHint;
   const again = document.getElementById('msagain'); if (again) again.onclick = () => playMines(freshDeck(g.deck), g.mode, g.bankIds, g.dim, g.shape);
   const dk = document.getElementById('msdecks'); if (dk) dk.onclick = () => { msLeave(); renderGames(); };
   $app.querySelectorAll('[data-msback]').forEach(b => b.onclick = async () => {
@@ -3769,6 +3813,7 @@ function renderHanoi() {
    fails, or the browser has no WebGL, the game carries on in 2D.
      G3.mount(g)  put the canvas into #g3box and draw game g
      G3.sync(g)   the game changed: animate to the new state
+     G3.show(i)   turn the cube so a hinted block can be seen
      G3.slide(d)  resolves when Hanoi disk d has landed
      G3.no(p)     an illegal Hanoi move to pole p
      G3.burst()   Hanoi game over: the disks blow up
@@ -3951,7 +3996,7 @@ const G3 = (() => {
     const FLAG = 27, CROSS = 28, ASK = 29, BH = .56, CARDS = n + 260;
     const xyz = i => [i % W, Math.floor(i / W) % H, Math.floor(i / W / H)];
     const far = (i, j) => { const a = xyz(i), b = xyz(j); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
-    let gapNow = 1, gapTo = 1, focus = -1, origin = 0, shock = null, wasStage = 'play', C;
+    let gapNow = 1, gapTo = 1, lit = -1, litAt = -1e9, focus = -1, origin = 0, shock = null, wasStage = 'play', C;
     const place = i => { const [x, y, z] = xyz(i); if (!cube) return [x - (W - 1) / 2, 0, y - (H - 1) / 2]; const k = 1.045 * gapNow; return [(x - (W - 1) / 2) * k, ((H - 1) / 2 - y) * k, ((DD - 1) / 2 - z) * k]; };
     const inst = (geo, mat, max) => { const x = new T.InstancedMesh(geo, mat, max); x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.count = 0; root.add(x); return x; };
     const blocks = inst(rounded(1, 1, 1, .13), glaze(), n); blocks.setColorAt(0, new T.Color(1, 1, 1));
@@ -3988,6 +4033,7 @@ const G3 = (() => {
     // What the player sees of tile c: is the block gone, and is a mine showing?
     const gone = c => c.open || c.boom || !!c.show, mineAt = c => c.mine && gone(c);
     const A = new Float32Array(n), D = new Float64Array(n), G = new Float32Array(n), M = new Float32Array(n), CR = new Float32Array(n * 3), was = Uint8Array.from(g.cells, c => gone(c) ? 1 : 0);
+    const hid = Uint8Array.from(g.cells, c => c.unknown ? 1 : 0), back = new Float64Array(n);   // when a "?" got its number back: it pops in
     const SWEEP = 1100, POP = 340, born = new Float32Array(n);   // intro: when each block appears (ms), then the free area opens from its first tile
     const opened = g.cells.map((c, i) => i).filter(i => g.cells[i].open), first0 = opened.find(i => !g.cells[i].n) ?? opened[0] ?? 0;
     const setGap = v => { gapTo = v; const el = document.getElementById('g3gap'); if (el) el.value = v; wake(900); };
@@ -3999,7 +4045,8 @@ const G3 = (() => {
       const h = view.hover, f = focus >= 0 ? focus : h >= 0 && g.cells[h].open && !g.cells[h].unknown && g.cells[h].n && !g.cells[h].mine ? h : -1;
       if (!cube && gone(c) && A[i] > .02) { mix(C.floor, 1); if (c.boom) mix(C.red, .6); else if (c.defused) mix(C.green, .35); else if (c.mine && c.open) mix(C.amber, .35); else if (c.show) mix(C.red, .22); else if (i === f) mix(C.near, .4); }
       else if (c.flag && cube) mix(C.red, 1);
-      if (!gone(c) && !over) { if (g.target === i) mix(C.hot, .9); else if (f >= 0 && nb[f].includes(i)) mix(C.near, c.flag && cube ? .18 : .68); else if (h === i && !c.flag) mix(C.hot, .28); }
+      if (c.hint && !gone(c) && !over) { mix(C.gold, .95); const t = performance.now() - litAt; if (t < 4000 && lit === i && !reducedMotion()) mix(C.a, .3 + .3 * Math.sin(t / 150)); }
+      if (!gone(c) && !over) { if (g.target === i) mix(C.hot, .9); else if (f >= 0 && nb[f].includes(i) && !c.hint) mix(C.near, c.flag && cube ? .18 : .68); else if (h === i && !c.flag) mix(C.hot, .28); }
       CR[i * 3] += (r - CR[i * 3]) * k; CR[i * 3 + 1] += (gg - CR[i * 3 + 1]) * k; CR[i * 3 + 2] += (b - CR[i * 3 + 2]) * k;
     }
     const m4 = new T.Matrix4(), q0 = new T.Quaternion(), qB = new T.Quaternion(), qF = new T.Quaternion(), qN = new T.Quaternion(), ps = new T.Vector3(), sc = new T.Vector3(), col = new T.Color(), up = new T.Vector3(0, 1, 0);
@@ -4021,11 +4068,12 @@ const G3 = (() => {
       edges: () => [-1, 1].flatMap(a => [-1, 1].flatMap(b => [-.6, .7].map(y => [a * (W / 2 + .4), y, b * (H / 2 + .4)]))),
       shadow(b) { const R = this.R(); if (cube) { b.quaternion.identity(); b.position.set(pan.x, pan.y - R * .97, -R * .6); b.scale.set(R * 2.1, R * .34, 1); } else { b.quaternion.copy(S.rig.quaternion).multiply(X90); b.position.set(0, -1.1, .4).applyQuaternion(S.rig.quaternion).add(S.rig.position); b.scale.set(W * 1.45, H * 1.45, 1); } },
       theme() {
-        C = { a: lin(P.a), b: lin(P.b), floor: lin(P.floor), near: lin(P.near), hot: lin(P.hot), mine: lin(P.mine), red: lin('#e02d2d'), green: lin('#10b981'), amber: lin('#f59e0b'), num: P.num.map(h => new T.Color(h)), ask: new T.Color(P.ask), white: new T.Color('#fff') };
+        C = { a: lin(P.a), b: lin(P.b), floor: lin(P.floor), near: lin(P.near), hot: lin(P.hot), mine: lin(P.mine), gold: lin('#ffc414').multiplyScalar(2), red: lin('#e02d2d'), green: lin('#10b981'), amber: lin('#f59e0b'), num: P.num.map(h => new T.Color(h)), ask: new T.Color(P.ask), white: new T.Color('#fff') };
         cards.material.uniforms.halo.value.set(P.halo); cloths.material.color.copy(C.red); poles.material.color.copy(lin(DARK() ? '#eef6f3' : '#0f5e57')); if (tray) tray.material.color.copy(lin(P.tray));
       },
       sync() {
         const now = performance.now(); if (g.target != null) origin = g.target;
+        g.cells.forEach((c, i) => { if (hid[i] && !c.unknown) back[i] = now; hid[i] = c.unknown ? 1 : 0; });
         const boom = g.cells.findIndex(c => c.boom), ended = g.stage !== wasStage; if (boom >= 0) origin = boom;
         g.cells.forEach((c, i) => { const v = gone(c) ? 1 : 0; if (v !== was[i] || ended) { was[i] = v; D[i] = Math.max(D[i], now + far(i, origin) * (ended ? 70 : 55)); } });
         if (ended) { wasStage = g.stage; focus = -1; if (!reducedMotion()) shock = { t: now, soft: g.stage === 'won' }; if (g.stage === 'lost' && cube) setGap(Math.max(gapTo, 1.35)); if (g.stage === 'won' && cube && !reducedMotion()) spin.y = .035; }
@@ -4036,7 +4084,7 @@ const G3 = (() => {
         O.copy(ray.ray.origin).applyMatrix4(inv); V.copy(ray.ray.direction).transformDirection(inv);
         let hit = -1, near = 1e9; const o = [O.x, O.y, O.z], v = [V.x, V.y, V.z];
         g.cells.forEach((c, i) => {
-          const off = gone(c); if (off && (c.mine || c.unknown || !c.n)) return;
+          const off = gone(c); if (off && (c.mine || (c.unknown ? !cube : !c.n))) return;   // (in a cube a "?" can be clicked)
           const p = place(i); let t = -1;
           if (off && cube) { const e = p.map((a, k) => a - o[k]), b = e[0] * v[0] + e[1] * v[1] + e[2] * v[2]; if (e[0] ** 2 + e[1] ** 2 + e[2] ** 2 - b * b < .078) t = b; }
           else {
@@ -4050,18 +4098,45 @@ const G3 = (() => {
       },
       tap(i, flag) {                                    // a tap on a number keeps its neighbours lit (there is no hover on a phone)
         if (i < 0 || g.stage !== 'play') { focus = -1; return; }
+        if (g.cells[i].unknown) { if (!flag) msWinBack(i); return; }
         if (g.cells[i].open) { focus = focus === i ? -1 : i; return; }
         focus = -1; if (flag) msFlag(i); else { this.hover = -1; msFlip(i); }
       },
-      key(k) { const h = this.hover; if (k === 'e' && cube) { setGap(gapTo > 1.3 ? 1 : 2); return true; } if (h < 0 || g.cells[h].open) return false; if (k === 'f') msFlag(h); else if (k === 'enter' || k === ' ') msFlip(h); else return false; return true; },
+      key(k) { const h = this.hover; if (k === 'e' && cube) { setGap(gapTo > 1.3 ? 1 : 2); return true; } if (k === 'h' && cube) { msHint(); return true; } if (h >= 0 && g.cells[h].unknown && (k === 'enter' || k === ' ')) { msWinBack(h); return true; } if (h < 0 || g.cells[h].open) return false; if (k === 'f') msFlag(h); else if (k === 'enter' || k === ' ') msFlip(h); else return false; return true; },
       grab: () => false, lift() {}, drag() {}, drop() {},
+      /* Bring block i into view: turn the cube as little as possible to a side
+         where nothing covers it, spreading it only when no side will do. */
+      show(i) {
+        lit = i; litAt = performance.now();
+        const t = Math.tan(S.cam.fov * Math.PI / 360) * .95, sin = Math.sin(Math.atan(Math.min(t, t * size.w / size.h))), z = new T.Vector3(0, 0, 1);
+        const q = (turnTo || S.rig.quaternion).clone(), qi = q.clone().invert(), dirs = [z.clone().applyQuaternion(qi)];
+        for (let k = 0; k < 400; k++) { const y = 1 - (k + .5) / 200, r = Math.sqrt(1 - y * y), a = k * 2.39996; dirs.push(new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+        dirs.sort((a, b) => b.dot(dirs[0]) - a.dot(dirs[0]));
+        const covered = (d, gp, half) => {              // does anything stand between the eye and block i?
+          const at = j => place(j).map(v => v * gp / gapNow), p = at(i), D0 = W * 1.045 * gp * .81 / sin, eye = [d.x * D0, d.y * D0, d.z * D0], v = p.map((a, k) => a - eye[k]);
+          return g.cells.some((c, j) => {
+            if (j === i || gone(c) && (c.mine || !c.n)) return false;
+            const h = gone(c) ? .3 : half, o = at(j); let a = 0, b = .97;
+            for (let k = 0; k < 3; k++) { const e = (o[k] - h - eye[k]) / v[k], f = (o[k] + h - eye[k]) / v[k]; a = Math.max(a, Math.min(e, f)); b = Math.min(b, Math.max(e, f)); }
+            return a < b;
+          });
+        };
+        for (const [gp, half] of [[gapTo, .6], [1.35, .6], [1.8, .6], [2.4, .6], [2.4, .49]]) {
+          if (gp < gapTo) continue;
+          const d = dirs.find(d => !covered(d, gp, half)); if (!d) continue;
+          turnTo = new T.Quaternion().setFromUnitVectors(d.clone().applyQuaternion(q), z).multiply(q); spin.x = spin.y = pan.x = pan.y = 0; zoom = 1;
+          if (gp > gapTo) setGap(gp);
+          break;
+        }
+        wake(4200);
+      },
       step(now, dt, calm) {
         const e = calm ? 1 : 1 - Math.exp(-dt * 11), fast = calm ? 1 : 1 - Math.exp(-dt * 16); let nM = 0, nC = 0, nF = 0, busy = false;
         if (Math.abs(gapTo - gapNow) > .001) { gapNow += (gapTo - gapNow) * (calm ? 1 : 1 - Math.exp(-dt * 10)); fit(); busy = true; }
         const t0 = introAt(now); if (tray) tray.scale.setScalar(Math.max(.001, pop(t0 / 420)));
         const D0 = dist / zoom, R = this.R(); cards.material.uniforms.haze.value.set(D0 - R * .5, D0 + R, cube ? .5 : 0);
         qB.copy(S.rig.quaternion).invert(); qF.setFromAxisAngle(up, -yaw); qN.copy(qF).multiply(X90);
-        const st = shock ? (now - shock.t) / 1000 : 9; if (st > 2.8) shock = null; else busy = true;
+        const st = shock ? (now - shock.t) / 1000 : 9; if (st > 2.8) shock = null; else busy = true; if (now - litAt < 4100) busy = true;
         const so = shock ? place(origin) : null, over = g.stage !== 'play', lost = g.stage === 'lost', won = g.stage === 'won'; if (g.cells.some(c => c.boom) && !over) busy = true;
         for (let i = 0; i < n; i++) {
           const c = g.cells[i], goal = gone(c) ? 1 : 0, mg = mineAt(c) ? 1 : 0;
@@ -4083,7 +4158,8 @@ const G3 = (() => {
             m4.compose(ps.set(x, cube ? y : .1 + .36 * s, z), q0, sc.setScalar(s)); mines.setMatrixAt(nM, m4); mines.setColorAt(nM++, c.boom ? C.red : c.defused ? C.green : c.open ? C.amber : C.mine);
           }
           if (c.open && !c.mine && (c.n || c.unknown) && A[i] > .3) {
-            const s = Math.min(1, (A[i] - .3) / .6), left = c.unknown || nb[i].some(j => !g.cells[j].open && !g.cells[j].flag), al = over ? (cube ? (won ? .16 : .4) : .6) : !cube || left || i === focus ? 1 : .42;
+            const bk = (now - back[i]) / 380; if (bk < 1) busy = true;
+            const s = Math.min(1, (A[i] - .3) / .6) * (calm ? 1 : Math.max(.01, pop(bk))), left = c.unknown || nb[i].some(j => !g.cells[j].open && !g.cells[j].flag), al = over ? (cube ? (won ? .16 : .4) : .6) : !cube || left || i === focus ? 1 : .42;
             const gl = c.unknown ? ASK : c.n, tone = c.unknown ? C.ask : C.num[Math.min(c.n, 8) - 1];
             nC = cube ? card(nC, gl, x, y, z, qB, (i === this.hover || i === focus ? 1.12 : .9) * s, tone, al) : card(nC, gl, x, y + .115, z, qN, .84 * s, tone, al);
           }
@@ -4241,6 +4317,7 @@ const G3 = (() => {
       });
     },
     sync: g => { if (on(g)) K.sync(); },
+    show: i => { if (K && K.show) K.show(i); },
     slide: d => K.slide(d), no: (p, d) => { if (K && K.no) K.no(p, d); }, burst: () => K.burst(),
     close: () => { if (S) clear(); },
     // The box, and the row of view controls under it
