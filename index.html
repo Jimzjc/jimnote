@@ -175,7 +175,9 @@
   @keyframes eggDrift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
   .egg-flap { transform-origin: 50% 100%; animation: eggFlap .34s ease-in-out infinite alternate; }
   @keyframes eggFlap { from { transform: scaleY(1); } to { transform: scaleY(-.5); } }
-  @media (prefers-reduced-motion: reduce) { .egg-card, .egg-nudge, .egg-sway, .egg-bob, .egg-flick, .egg-drift, .egg-flap { animation: none; } .egg-peek svg { transition: none; } }
+  .egg-soar { animation: eggSoar .7s ease-in-out infinite alternate; }
+  @keyframes eggSoar { from { transform: scaleY(1.04); } to { transform: scaleY(.62); } }
+  @media (prefers-reduced-motion: reduce) { .egg-card, .egg-nudge, .egg-sway, .egg-bob, .egg-flick, .egg-drift, .egg-flap, .egg-soar { animation: none; } .egg-peek svg { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .egg { transition: none; } .egg-hi .egg-ico, .egg-tw { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .toss-r, .toss-l, .zap, .floatup { animation: none; } }
 </style>
@@ -6018,17 +6020,17 @@ EGGS.qixi = {
   swipe: true,
   play(s) {
     const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(77), wide = w > 520, k = wide ? 1 : .78, N = 8;
-    const xa = w * (wide ? .2 : .2), xb = w - xa, ya = h * .7, rise = h * (wide ? .3 : .26);
+    const xa = w * (wide ? .2 : .2), xb = w - xa, ya = h * .7, rise = h * (wide ? .25 : .22), rail = wide ? 36 : 28;   // the deck's arch, and how high its railing stands
     const on = u => [xa + (xb - xa) * u, ya - Math.sin(u * Math.PI) * rise];
-    const stars = Array.from({ length: N }, (_, i) => { const [x, y] = on(i / (N - 1)); return [x, y + [0, -7, 6, -5, 5, -6, 7, 0][i]]; });
+    const stars = Array.from({ length: N }, (_, i) => { const [x, y] = on(i / (N - 1)); return [x, y - rail - 5]; });   // each star becomes the gold knob on a post
     const cloud = (x, y, z, c, o = 1) => `<path transform="translate(${x} ${y}) scale(${z})" d="M-92 22C-116 22 -116 -6 -90 -8C-88 -34 -52 -42 -38 -22C-26 -48 20 -48 28 -18C50 -32 78 -16 72 4C96 4 96 22 78 22Z" fill="${c}" opacity="${o}"/>`;
     let dust = '';
     for (let i = 0; i < w * .55; i++) { const u = rand(), off = (rand() + rand() + rand() - 1.5) * h * .36; dust += `<circle cx="${(u * w * 1.1 - w * .05).toFixed(1)}" cy="${(h * .62 - u * h * .56 + off).toFixed(1)}" r="${(.3 + rand() * .9).toFixed(2)}" fill="${['#fff', '#ffdff2', '#cfe3ff'][Math.floor(rand() * 3)]}" opacity="${(.25 + rand() * .6).toFixed(2)}"/>`; }
-    /* The cowherd and the weaver, in profile and about 205 tall with their feet at (0, 0). Both are drawn
+    /* The cowherd and the weaver, in profile, about seven heads (195) tall with their feet at (0, 0). Both are drawn
        facing right with one hand held out; the weaver is mirrored when she is placed. */
-    const z = wide ? .6 : .47;                                   // their size on the stage
+    const z = wide ? .66 : .52;                                  // their size on the stage
     // The heads are drawn on a larger grid (about 600 units tall) and scaled onto the shoulders. His faces right, hers left.
-    const hisHead = `<g transform="translate(-3 -150) scale(.098) translate(-350 -600)">
+    const hisHead = `<g transform="translate(362.4 118.5) scale(.2173)">
       <g class="egg-sway" style="transform-origin:100% 0"><path d="M215 185C150 178 85 205 -5 248L38 292C90 245 150 238 215 222Z" fill="#6f9fd8"/><path d="M205 205C150 240 138 325 58 415L112 420C152 362 172 292 230 232Z" fill="#4a7bbd"/></g>
       <path d="M430 240L556 256C563 285 565 320 560 345C557 360 563 380 570 398C577 415 589 430 587 441C585 455 572 460 561 464C556 470 558 478 555 487C553 493 547 495 545 498C549 504 551 511 547 518C541 526 541 535 541 547C539 562 524 573 503 573C480 572 462 564 447 555C443 590 446 620 462 690H384L338 612L286 556L285 500L310 360Z" fill="#fadcc3"/>
       <path d="M447 555C415 546 382 515 366 468L342 476C350 540 392 592 443 612C442 590 444 572 447 555Z" fill="#dc9a78" opacity=".45"/><ellipse cx="478" cy="448" rx="42" ry="27" fill="#f3a489" opacity=".17"/>
@@ -6040,7 +6042,7 @@ EGGS.qixi = {
       <path d="M559 438C550 444 551 456 560 461" stroke="#d58f6f" stroke-width="4" fill="none" stroke-linecap="round" opacity=".6"/><path d="M514 492C524 498 535 499 547 498" stroke="#b86a5a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M528 501C535 512 543 514 549 510" stroke="#d98a78" stroke-width="5" fill="none" stroke-linecap="round" opacity=".45"/>
       <circle cx="210" cy="122" r="70" fill="url(#eg-qh)"/><path d="M165 112C172 82 200 70 232 78" stroke="#7a6472" stroke-width="8" fill="none" stroke-linecap="round" opacity=".6"/><path d="M196 212C222 176 268 146 312 122" stroke="#3f6cab" stroke-width="42" fill="none" stroke-linecap="round"/><path d="M200 202C226 168 268 140 306 118" stroke="#8db8e8" stroke-width="7" fill="none" stroke-linecap="round" opacity=".8"/></g>`;
     const herBraid = [[425, 478, 46], [446, 540, 46], [464, 604, 44], [476, 668, 42], [482, 732, 39], [484, 792, 36], [482, 848, 32]].map(([x, y, r], i) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * .88}" transform="rotate(${i % 2 ? 24 : -24} ${x} ${y})" fill="#33252f"/><path d="M${x - r * .5} ${y - r * .1}Q${x} ${y - r * .75} ${x + r * .5} ${y - r * .2}" stroke="#7a6472" stroke-width="6" fill="none" stroke-linecap="round" opacity=".5"/>`).join('');
-    const herHead = `<g transform="scale(-1 1) translate(3 -148) scale(.1) translate(-310 -600)">
+    const herHead = `<g transform="translate(653.7 153.4) scale(.2147)">
       <path d="M155 230C146 260 144 290 149 312C153 328 153 342 148 356C140 372 115 388 113 400C113 411 124 417 136 421C139 428 134 436 133 446C136 452 144 453 147 456C142 462 142 470 148 477C152 485 148 495 152 506C158 519 178 523 200 520C220 517 232 511 243 506C252 550 250 610 226 690H262L298 616L376 552L372 520L345 380L260 190Z" fill="#ffe6d6"/>
       <path d="M243 506C275 494 300 470 312 440L336 446C330 500 296 552 250 566C250 545 248 525 243 506Z" fill="#e6a088" opacity=".42"/><ellipse cx="205" cy="418" rx="40" ry="26" fill="#ff9c93" opacity=".22"/>
       <path d="M147 264C150 205 190 150 260 140C340 130 440 170 485 250C515 310 510 402 455 448C425 462 382 460 360 442C352 420 358 392 346 380C324 370 306 380 299 393C291 408 286 422 273 435C279 412 277 400 267 390C238 372 215 320 205 270C200 245 196 226 188 206C170 217 155 236 147 264Z" fill="url(#eg-qh)"/>
@@ -6055,69 +6057,104 @@ EGGS.qixi = {
     // Embroidery: a stem with two blossoms
     const bloom = (x, y, r) => [0, 72, 144, 216, 288].map(a => `<circle cx="${(x + r * Math.cos(a / 57.3)).toFixed(1)}" cy="${(y + r * Math.sin(a / 57.3)).toFixed(1)}" r="${r * .72}"/>`).join('');
     const vine = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}" opacity=".9"><path d="M0 0Q-4 -9 0 -17T-1 -30" stroke="${c}" stroke-width=".9" fill="none" stroke-linecap="round"/><path d="M-2 -7q-7 0 -8 -5q6 -1 8 5zM0 -15q7 0 8 -5q-6 -1 -8 5zM-1 -24q-6 0 -7 -5q6 0 7 5z"/>${bloom(4, -8, 2.3)}${bloom(-1, -33, 2.7)}</g>`;
-    const cowherd = `
-      <path d="M-14 -2Q-6 -8 6 -3L8 4H-14ZM10 -3Q18 -7 27 0L27 4H10Z" fill="#231a33"/>
-      <path d="M-17 -110C-21 -74 -34 -34 -52 -5C-34 4 -8 6 10 3L25 0C23 -40 21 -78 16 -110Z" fill="url(#eg-q4)"/><path d="M3 -108C9 -72 12 -34 10 3L25 0C23 -40 21 -78 16 -110Z" fill="#6aa8e2" opacity=".6"/>
-      <path d="M-11 -104C-15 -70 -24 -32 -36 0M-5 -104C-6 -68 -10 -32 -17 3M1 -104C3 -70 2 -34 -2 4" stroke="#17335f" stroke-width="1.6" fill="none" opacity=".45" stroke-linecap="round"/><path d="M-52 -5C-34 4 -8 6 10 3L25 0L24.6 -6C10 -1 -26 1 -48 -12Z" fill="#1b2f5c"/><path d="M-47 -13C-26 -1 10 -3 24.4 -7.5" stroke="#e7c36a" stroke-width="1" fill="none"/>${vine(17, -10, '#cfe5fb')}${vine(-30, -14, '#8fbdea', .8)}
-      <path d="M-4 -158C-17 -156 -22 -146 -22 -131C-22 -121 -20 -113 -18 -105H17C19 -121 18 -139 11 -151C8 -157 2 -159 -4 -158Z" fill="url(#eg-q8)"/><path d="M-19 -146C-22 -132 -19 -116 -17 -106H-9C-14 -120 -15 -136 -12 -150Z" fill="#234a86" opacity=".4"/>
-      ${hisHead}<path d="M-6 -160C6 -154 14 -138 9 -112L3 -112C7 -132 3 -146 -8 -156Z" fill="#fff"/><path d="M-9 -160C3 -153 9 -137 2 -110L-4 -110C2 -134 -3 -147 -12 -156Z" fill="#1b2f5c"/>
-      <path d="M-19 -112Q0 -106 18 -112V-103Q0 -97 -18 -103Z" fill="#1b2f5c"/><path d="M-19 -111Q0 -105 18 -111" stroke="#e7c36a" stroke-width="1" fill="none"/><rect x="6" y="-110" width="7" height="7" rx="1.5" fill="#e7c36a"/>
-      <path d="M-12 -103C-11 -90 -10 -84 -10 -78" stroke="#e7c36a" stroke-width="1.2" fill="none"/><circle cx="-10" cy="-74" r="3.6" fill="none" stroke="#9fe0c4" stroke-width="2.4"/><path d="M-10 -70V-64M-12 -64H-8L-7 -46H-13Z" fill="#e7c36a" stroke="#e7c36a" stroke-width=".8"/>
-      <path d="M50 -109.5C56 -111 62 -109 64.5 -105.5C64.5 -102.5 61 -101 57 -100.5L50 -101Z" fill="#fadcc3"/><path d="M57 -106Q61 -106 63.5 -104" stroke="#c9805f" stroke-width=".8" fill="none"/>
-      <path d="M-7 -149C3 -154 12 -147 17 -136C24 -124 38 -115 53 -111.5L54 -100C57 -84 56 -64 49 -46C38 -43 27 -53 21 -66C14 -84 3 -97 -7 -111C-14 -123 -14 -141 -7 -149Z" fill="url(#eg-q8)"/><path d="M53 -111.5L54 -100C57 -84 56 -64 49 -46C45 -45 42 -46 39 -47.5C47 -64 48 -90 44 -114Z" fill="#1b2f5c"/><path d="M51 -98C53 -82 52 -66 47.5 -52" stroke="#e8effa" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M43 -113C46.5 -90 45.5 -66 37.8 -48.5" stroke="#e7c36a" stroke-width="1" fill="none"/>
-      <path d="M4 -138C10 -122 22 -110 36 -102M8 -126C14 -108 22 -92 32 -78M-6 -122C4 -108 14 -94 22 -78" stroke="#17335f" stroke-width="1.5" fill="none" opacity=".4" stroke-linecap="round"/><path d="M-7 -146C1 -150 9 -145 14 -135" stroke="#b9d9f6" stroke-width="1.4" fill="none" opacity=".8" stroke-linecap="round"/>${vine(36, -62, '#cfe5fb', .8)}`;
-    const ribbon = (d, line, a, b) => `<path d="${d}" fill="${a}"/><path d="${line}" stroke="${b}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
-    const weaver = `<g transform="scale(.95)"><g class="egg-sway" style="transform-origin:100% 0;animation-duration:5.5s">${ribbon('M-8 -143C-34 -163 -62 -143 -50 -120C-42 -104 -62 -98 -88 -114C-66 -86 -30 -97 -41 -120C-49 -136 -32 -148 -8 -136Z', 'M-14 -142C-36 -154 -54 -140 -46 -121C-38 -103 -56 -94 -74 -103', '#f5bd52', '#ffe9b0')}${ribbon('M-12 -115C-34 -109 -46 -89 -72 -93C-88 -95 -96 -84 -114 -88C-98 -71 -86 -84 -72 -82C-44 -78 -32 -98 -12 -107Z', 'M-16 -111C-36 -104 -46 -84 -72 -88C-84 -90 -92 -80 -102 -82', '#f5bd52', '#ffe9b0')}${ribbon('M-12 -111C-28 -97 -42 -73 -64 -69C-80 -67 -86 -56 -102 -57C-86 -42 -78 -58 -62 -58C-40 -61 -26 -88 -12 -103Z', 'M-14 -106C-28 -92 -42 -67 -64 -64C-78 -62 -84 -53 -92 -53', '#ff9fb4', '#ffe0e5')}</g>
-      <path d="M-12 -104C-30 -64 -62 -36 -96 -13C-84 -2 -54 3 -34 2C-26 -36 -16 -70 -8 -102Z" fill="#ffc6cf" opacity=".75"/>
-      <path d="M-13 -119C-19 -80 -42 -38 -78 -8C-56 4 -16 7 9 3L21 0C18 -40 17 -80 13 -119Z" fill="url(#eg-q3)"/><path d="M4 -116C10 -78 12 -38 9 3L21 0C18 -40 17 -80 13 -119Z" fill="#fff0ea"/><path d="M4 -114C9 -78 11.5 -38 8.5 3" stroke="#e7b44f" stroke-width="1.3" fill="none"/>${vine(14.5, -8, '#e0708f')}${vine(12.5, -46, '#e7b44f', .8)}
-      <path d="M-9 -112C-13 -76 -30 -36 -54 -4M-4 -112C-5 -74 -16 -34 -32 1M0 -112C2 -76 -2 -36 -12 4" stroke="#a82f62" stroke-width="1.5" fill="none" opacity=".4" stroke-linecap="round"/><path d="M-78 -8C-56 4 -16 7 8 3.5" stroke="#ffe0a0" stroke-width="2" fill="none"/>${vine(-40, -10, '#ffd3d0', .85)}${vine(-22, -8, '#ffd3d0', .85)}
-      <path d="M-4 -157C-14 -155 -18 -145 -17 -132L-14 -116H14C16 -130 15 -143 9 -151C6 -156 1 -158 -4 -157Z" fill="url(#eg-q7)"/>${herHead}<path d="M-5 -159C6 -153 13 -140 10 -122L4 -122C7 -136 3 -147 -7 -155Z" fill="#fff"/><path d="M-8 -159C3 -152 9 -139 4 -120L-1 -120C3 -136 -2 -147 -11 -155Z" fill="#ffd27a"/>
-      <path d="M-15 -124Q0 -119 14 -124V-113Q0 -108 -14.5 -113Z" fill="#7fb4e4"/><path d="M-15 -118.5Q0 -113.5 14 -118.5" stroke="#fff" stroke-width="1.2" fill="none" opacity=".8"/><path d="M8 -113C10 -100 7 -88 10 -74M11 -113C15 -100 13 -92 17 -80" stroke="#7fb4e4" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <g transform="scale(-1 1) translate(3 -148) scale(.1) translate(-310 -600)">${herBraid}<path d="M462 868L506 866L512 940Q486 965 462 938Z" fill="#33252f"/><path d="M484 868C440 838 428 890 484 872C540 838 552 894 484 872L460 930M484 872L516 926" fill="none" stroke="#cdb4ec" stroke-width="15" stroke-linecap="round"/></g>
-      <path d="M50 -114C56 -115.5 62 -113.5 64.5 -110C64.5 -107 61 -105.5 57 -105L50 -105.5Z" fill="#ffe6d6"/>
-      <path d="M44 -42C54 -58 57 -82 54.5 -104L48 -110C50 -84 46 -60 34 -45Z" fill="#cdb4ec"/><path d="M-6 -148C3 -152 11 -146 16 -136C23 -126 37 -119 53 -116L54.5 -104C55 -84 51 -62 41 -46C30 -44 22 -56 17 -70C10 -88 1 -101 -6 -115C-12 -126 -12 -141 -6 -148Z" fill="url(#eg-q7)"/><path d="M52 -103C52.5 -84 48.5 -64 39.5 -48.5" stroke="#ffe0a0" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M4 -138C10 -124 22 -114 36 -107M7 -126C13 -110 20 -94 30 -80M-5 -124C4 -112 12 -98 18 -82" stroke="#b23a62" stroke-width="1.4" fill="none" opacity=".45" stroke-linecap="round"/><path d="M-6 -145C1 -149 8 -145 13 -136" stroke="#ffe1d6" stroke-width="1.4" fill="none" opacity=".9" stroke-linecap="round"/>${vine(34, -64, '#fff0d8', .8)}</g>`;
-    const bird = `<path d="M-6 1L-31 7L-27 1L-33 -1L-7 -4Z" fill="#1c2b58"/><path d="M-27 1L-8 -2" stroke="#4fa3d9" stroke-width="1.5"/><path d="M-10 -1C-6 -10 8 -12 14 -5C18 0 8 8 -2 7C-7 6 -10 3 -10 -1Z" fill="#141a33"/><path d="M0 7C8 7 14 2 13 -2C8 3 2 2 -5 5C-4 6 -2 7 0 7Z" fill="#f4f6ff"/><circle cx="14" cy="-8" r="5.5" fill="#141a33"/><path d="M18.5 -9L25 -7L18.5 -5.5Z" fill="#3a3f55"/><circle cx="15.5" cy="-9" r="1.1" fill="#fff"/><g class="egg-flap"><path d="M-7 -3C-12 -18 -4 -26 2 -28C8 -20 8 -8 5 -2Z" fill="#23407d"/><path d="M-3 -6C-6 -16 -1 -21 2 -23C5 -16 5 -9 3 -5Z" fill="#f4f6ff" opacity=".85"/></g>`;
-    s.back(`<defs>${eggLG('q1', '0 #120c33', '.5 #2f1f63', '1 #7a4590')}${eggRG('q2', '0 #d9b4ff .42', '.5 #a98bff .16', '1 #a98bff 0')}${eggLG('q3', '0 #ffa79c', '.5 #f77f94', '1 #d94f83')}${eggLG('q4', '0 #5b9ad8', '.5 #3d74b6', '1 #234a86')}${eggLG('qh', '0 #493743', '1 #241921')}${eggLG('q7', '0 #ffb7a3', '1 #f2788c')}${eggLG('q8', '0 #6aa8e2', '1 #3a6fb2')}${eggRG('q9', '0 #fff3cf .85', '.55 #ffe3a8 .32', '1 #ffd9a0 0')}${eggLG('q5', '0 #f3d9f7', '1 #b893d8')}${eggRG('q6', '0 #fff', '.18 #fff3c4 .95', '.45 #ffd98a .35', '1 #ffd98a 0')}</defs>
+    // Both bodies share one drawing frame, where the ground is y = 782 and their hands meet at (572, 393)
+    const cowherd = `<g transform="scale(.3086) translate(-455 -782)">
+      <path d="M418 772Q446 754 484 768L490 786H414ZM482 770Q512 758 546 780V787H480Z" fill="#231a33"/>
+      <path d="M399 398C392 470 366 560 332 650C314 698 294 738 274 764C330 790 420 796 486 788L534 778C534 690 530 610 520 540L498 398Z" fill="url(#eg-q4)"/>
+      <path d="M462 400C482 520 492 660 486 788L534 778C534 690 530 610 520 540L498 398Z" fill="#6aa8e2" opacity=".55"/>
+      <path d="M412 412C402 520 366 660 326 776M430 412C426 530 408 660 384 788M448 412C454 540 448 670 436 790" stroke="#17335f" stroke-width="4.5" fill="none" opacity=".42" stroke-linecap="round"/>
+      <path d="M274 764C330 790 420 796 486 788L534 778V762C440 784 350 776 285 746Z" fill="#1b2f5c"/><path d="M288 742C350 771 440 779 533 757" stroke="#e7c36a" stroke-width="3" fill="none"/>
+      ${vine(510, 748, '#cfe5fb', 3)}${vine(350, 736, '#8fbdea', 2.5)}
+      <path d="M420 244C404 262 394 300 392 340C391 368 392 388 398 406H500C501 372 498 336 488 306C480 282 466 262 450 250Z" fill="url(#eg-q8)"/><path d="M404 276C393 310 390 366 398 404H420C410 370 408 320 416 268Z" fill="#234a86" opacity=".35"/>
+      ${hisHead}
+      <path d="M426 234C446 242 466 262 478 290C488 314 495 340 498 372L478 380C474 330 456 276 418 246Z" fill="#fff"/><path d="M419 239C444 250 464 276 475 306C484 332 490 358 491 390L468 398C468 340 450 286 411 254Z" fill="#1b2f5c"/>
+      <path d="M396 396Q448 410 500 396V412Q448 426 397 412Z" fill="#1b2f5c"/><path d="M397 399Q448 413 500 399" stroke="#e7c36a" stroke-width="3" fill="none"/>
+      <path d="M424 416C420 450 424 470 426 494" stroke="#e7c36a" stroke-width="3.5" fill="none"/><circle cx="426" cy="506" r="10" fill="none" stroke="#9fe0c4" stroke-width="6.5"/><path d="M426 518V538M420 538H432L436 596H416Z" fill="#e7c36a" stroke="#e7c36a" stroke-width="2.5"/>
+      <path d="M526 380C544 375 562 378 574 386C578 391 576 397 570 400C574 404 570 410 562 410C550 413 536 410 526 406Z" fill="#fadcc3"/><path d="M552 392Q562 390 571 394M550 400Q560 400 568 402" stroke="#c9805f" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M424 270C440 258 460 270 470 296C480 324 494 350 540 376C548 410 548 450 540 490C536 516 528 540 516 554C490 550 464 526 448 492C434 462 424 424 416 380C410 340 408 290 424 270Z" fill="url(#eg-q8)"/>
+      <path d="M540 376C548 410 548 450 540 490C536 516 528 540 516 554C507 553 498 549 490 543C506 510 518 450 514 364Z" fill="#1b2f5c"/><path d="M534 392C540 430 534 486 514 536" stroke="#e8effa" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M510 362C515 440 505 500 486 540" stroke="#e7c36a" stroke-width="3" fill="none"/>
+      <path d="M458 318C466 346 482 366 502 380M450 356C460 392 476 420 494 440M430 372C440 420 456 460 474 492" stroke="#17335f" stroke-width="4.5" fill="none" opacity=".38" stroke-linecap="round"/><path d="M428 278C440 268 454 278 462 298" stroke="#b9d9f6" stroke-width="4" fill="none" opacity=".75" stroke-linecap="round"/>${vine(488, 512, '#cfe5fb', 2.2)}</g>`;
+    const ribbon = (d, line, a, b) => `<path d="${d}" fill="${a}"/><path d="${line}" stroke="${b}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+    const weaver = `<g transform="scale(-.3086 .3086) translate(-689 -782)"><g class="egg-sway egg-fb" style="transform-origin:0 0;animation-duration:5.5s">${ribbon('M748 290C800 288 850 312 858 352C864 388 836 416 776 428C822 398 838 376 830 354C820 326 786 314 750 316Z', 'M756 300C804 302 840 322 846 354C850 378 836 396 812 410', '#f5bd52', '#ffe9b0')}${ribbon('M744 396C800 390 846 420 876 462C902 498 930 514 972 508C950 530 906 532 868 496C832 460 800 420 746 416Z', 'M754 404C804 404 842 436 870 474C892 502 920 516 944 514', '#ff9fb4', '#ffe0e5')}${ribbon('M742 412C800 430 840 480 878 530C916 576 968 592 1022 584C992 610 920 616 866 566C826 526 796 460 742 436Z', 'M752 424C806 450 838 504 876 546C916 586 958 596 994 594', '#f5bd52', '#ffe9b0')}</g>
+      <path d="M744 420C790 520 870 640 976 730C940 764 880 780 820 786C800 660 770 520 736 424Z" fill="#ffc6cf" opacity=".7"/>
+      <path d="M752 398C768 490 830 640 922 756C860 786 760 798 676 790L638 780C640 690 648 600 662 520L674 398Z" fill="url(#eg-q3)"/><path d="M700 400C682 520 672 670 676 790L638 780C640 690 648 600 662 520L674 398Z" fill="#fff0ea"/><path d="M700 400C684 520 674 670 678 790" stroke="#e7b44f" stroke-width="4" fill="none"/>
+      ${vine(656, 766, '#e0708f', 3)}${vine(664, 650, '#e7b44f', 2.5)}
+      <path d="M736 420C750 540 800 680 858 774M722 420C726 550 754 690 784 788M710 420C706 560 714 690 724 792" stroke="#a82f62" stroke-width="4.5" fill="none" opacity=".38" stroke-linecap="round"/><path d="M922 756C860 786 760 798 678 790" stroke="#ffe0a0" stroke-width="6" fill="none"/>${vine(818, 752, '#ffd3d0', 2.6)}${vine(752, 760, '#ffd3d0', 2.6)}
+      <path d="M744 268C758 290 762 330 757 362L752 404H674C666 378 664 352 672 330C682 306 700 286 718 274Z" fill="url(#eg-q7)"/>${herHead}
+      <path d="M738 262C716 278 696 304 682 336L676 372L694 380C698 338 716 300 748 274Z" fill="#fff"/><path d="M745 264C722 280 704 308 694 340L688 386L708 390C710 344 726 306 754 280Z" fill="#ffd27a"/>
+      <path d="M673 378Q712 392 755 378L753 410Q712 424 673 410Z" fill="#7fb4e4"/><path d="M673 393Q712 408 754 393" stroke="#fff" stroke-width="3.5" fill="none" opacity=".8"/><path d="M682 414C676 450 684 480 674 520M690 416C686 444 692 466 686 492" stroke="#7fb4e4" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <g transform="translate(653.7 153.4) scale(.2147)">${herBraid}<path d="M462 868L506 866L512 940Q486 965 462 938Z" fill="#33252f"/><path d="M484 868C440 838 428 890 484 872C540 838 552 894 484 872L460 930M484 872L516 926" fill="none" stroke="#cdb4ec" stroke-width="15" stroke-linecap="round"/></g>
+      <path d="M616 376C600 372 582 376 572 384C567 389 569 395 575 397C571 402 576 407 584 406C596 408 608 406 616 402Z" fill="#ffe6d6"/><path d="M592 389Q582 387 575 391" stroke="#d08a72" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M598 382C594 430 606 490 640 526C658 546 680 556 704 552L716 530L630 392Z" fill="#cdb4ec"/>
+      <path d="M738 288C722 278 706 292 698 314C686 342 660 362 602 374C602 420 614 466 640 500C662 528 690 542 712 540C732 520 742 480 746 440C752 396 758 320 738 288Z" fill="url(#eg-q7)"/><path d="M604 384C605 424 618 468 644 500C664 524 688 537 709 537" stroke="#ffe0a0" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M706 334C698 358 680 374 658 384M714 372C706 404 688 430 666 446M730 384C726 430 710 470 692 500" stroke="#b23a62" stroke-width="4.5" fill="none" opacity=".4" stroke-linecap="round"/><path d="M733 295C722 288 712 298 706 316" stroke="#ffe1d6" stroke-width="4" fill="none" opacity=".9" stroke-linecap="round"/>${vine(672, 508, '#fff0d8', 2.1)}</g>`;
+    // Two magpies: one holding the bridge up on spread wings, one resting on the railing
+    const feathers = (d, c) => `<path d="${d}" stroke="${c}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+    const flying = `<path d="M-10 -3L-45 6L-39 1.5L-47 -1.5L-12 -6Z" fill="#17224a"/><path d="M-41 1L-14 -4" stroke="#4d8fd0" stroke-width="1.6" stroke-linecap="round"/>
+      <g class="egg-flap egg-soar"><path d="M8 -5C7 -20 -2 -32 -17 -38C-17 -32 -16 -29 -14 -26L-18 -26C-17 -21 -15 -18 -12 -15L-15 -14C-12 -9 -7 -5 -2 -3Z" fill="#26407f"/>${feathers('M-13 -34Q-3 -26 2 -14M-14 -24Q-6 -19 -1 -10', '#dfe8fb')}</g>
+      <path d="M-14 -4C-7 -10 5 -11 13 -7.5C16 -11.5 23 -11.5 25.5 -7L32 -5L25.5 -3.5C23 2 14 7 4 7C-4 7 -11 3 -14 -4Z" fill="#141a33"/><path d="M-9 0C0 1 9 -1 15 -3C17 1 11 6 4 6.5C-2 6.5 -7 4 -9 0Z" fill="#f6f7ff"/><path d="M25.5 -7L32 -5L25.5 -3.5Z" fill="#59607c"/><circle cx="21.5" cy="-6.8" r="1.3" fill="#fff"/>
+      <g class="egg-flap egg-soar"><path d="M12 -5C16 -20 13 -35 3 -46C1 -40 1 -37 1 -34L-3 -36C-4 -30 -3 -27 -1 -24L-5 -24C-5 -17 -3 -13 0 -10L-3 -9C-1 -5 2 -3 5 -2Z" fill="#1b2c62"/>${feathers('M4 -40Q10 -29 9 -15M0 -30Q6 -22 6 -12', '#f1f5ff')}<path d="M12 -5C15 -14 15 -22 13 -29" stroke="#5b9adb" stroke-width="1.5" fill="none" stroke-linecap="round"/></g>`;
+    const resting = `<path d="M-7 -7L-27 12L-22 12.5L-23 16L-2 -2Z" fill="#17224a"/><path d="M-22 12L-6 -4" stroke="#4d8fd0" stroke-width="1.5" stroke-linecap="round"/><path d="M-1 -1V3M4 -1V3" stroke="#59607c" stroke-width="1.3"/><path d="M-10 -6C-6 -14 2 -18 6 -23C10 -29 18 -27 18 -21L24 -19.5L18 -18C17 -8 11 0 2 0C-4 0 -9 -2 -10 -6Z" fill="#141a33"/><path d="M11 -14C13 -7 9 -1 2 -.5C-1 -.5 -3 -1 -5 -2C2 -4 8 -8 11 -14Z" fill="#f6f7ff"/><path d="M-13 -3C-9 -12 -2 -16 5 -16C6 -9 -2 -3 -13 -3Z" fill="#26407f"/><path d="M-5 -7Q0 -12 4 -13" stroke="#f1f5ff" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="13.5" cy="-22.5" r="1.2" fill="#fff"/>`;
+    /* The bridge: red lacquer with gold trim, one bay for each pair of stars. up(u, d) is the point d above the deck. */
+    const up = (u, d) => { const [x, y] = on(u); return [x, y - d]; }, pt = a => a.map(n => n.toFixed(1)).join(' '), R = rail / 36;
+    const run = (a, b, d, n = 8) => Array.from({ length: n + 1 }, (_, i) => up(a + (b - a) * i / n, d));
+    const arc = (a, b, d) => 'M' + run(a, b, d).map(pt).join('L');
+    const band = (a, b, lo, hi, c) => `<path d="M${[...run(a, b + .002, hi), ...run(a, b + .002, lo).reverse()].map(pt).join('L')}Z" fill="${c}"/>`;
+    const post = i => { const [x, y] = on(i / (N - 1)), a = 3.6 * R; return `<g transform="translate(${pt([x, y])})"><path d="M${-a} 3V${-rail + 1}H${a}V3Z" fill="url(#eg-qa)"/><path d="M${-a - 1.3} ${-rail + 2}h${2 * a + 2.6}v3.2h${-2 * a - 2.6}Z" fill="#e2ac45"/><circle cy="${-rail - 4 * R}" r="${5.2 * R}" fill="url(#eg-qb)"/><path d="M${-a} -1h${2 * a}" stroke="#e2ac45" stroke-width="1.4"/></g>`; };
+    function bay(i) {
+      const n = N - 1, a = (i - 1) / n, b = i / n, g = (b - a) * .17, m = (a + b) / 2, hw = (b - a) * .15, lo = 5 * R, hi = 17 * R;
+      const box = (p, q, l, r) => `M${pt(up(p, l))}L${pt(up(p, r))}L${pt(up(q, r))}L${pt(up(q, l))}Z`;
+      const fret = box(a + g, b - g, lo + 1.5 * R, hi - 1.5 * R) + box(m - hw, m + hw, lo + 4.2 * R, hi - 4.2 * R) + [a + g, b - g].map((u, j) => `M${pt(up(u, (lo + hi) / 2))}L${pt(up(j ? m + hw : m - hw, (lo + hi) / 2))}`).join('');
+      return band(a, b, 1, 20 * R, '#7d1f2b') + `<path d="${fret}" stroke="#d98f4a" stroke-width="${1.1 * R}" fill="none" stroke-linejoin="round" opacity=".9"/>`
+        + band(a, b, 18.5 * R, 22 * R, '#b8323a') + band(a, b, 28 * R, 33.5 * R, '#c93c40') + `<path d="${arc(a, b, 32.3 * R)}" stroke="#f58f79" stroke-width="1.3" fill="none"/>`
+        + band(a, b, -15 * R, -8 * R, '#4c1226') + band(a, b, -10 * R, 1, '#a32a35') + band(a, b, -1.5, 2, '#e4b252') + `<path d="${arc(a, b, -9.5 * R)}" stroke="#e2ac45" stroke-width="1.3" fill="none" opacity=".85"/>`
+        + `<path d="${[.25, .5, .75].map(f => { const [x, y] = up(a + (b - a) * f, -5.2 * R); return `M${pt([x, y - 2.3 * R])}l${3.4 * R} ${2.3 * R}l${-3.4 * R} ${2.3 * R}l${-3.4 * R} ${-2.3 * R}Z`; }).join('')}" fill="#e2ac45"/>`;
+    }
+    s.back(`<defs>${eggLG('q1', '0 #120c33', '.5 #2f1f63', '1 #7a4590')}${eggRG('q2', '0 #d9b4ff .42', '.5 #a98bff .16', '1 #a98bff 0')}${eggLG('q3', '0 #ffa79c', '.5 #f77f94', '1 #d94f83')}${eggLG('q4', '0 #5b9ad8', '.5 #3d74b6', '1 #234a86')}${eggLG('qh', '0 #493743', '1 #241921')}${eggLG('q7', '0 #ffb7a3', '1 #f2788c')}${eggLG('q8', '0 #6aa8e2', '1 #3a6fb2')}${eggRG('q9', '0 #fff3cf .85', '.55 #ffe3a8 .32', '1 #ffd9a0 0')}${eggLG('qa', '0 #d9494a', '1 #8f2230')}${eggRG('qb', '0 #fff3c0', '.45 #f3c65f', '1 #b9792a')}${eggLG('q5', '0 #f3d9f7', '1 #b893d8')}${eggRG('q6', '0 #fff', '.18 #fff3c4 .95', '.45 #ffd98a .35', '1 #ffd98a 0')}</defs>
       <rect width="${w}" height="${h}" fill="url(#eg-q1)"/><ellipse cx="${w * .5}" cy="${h * .34}" rx="${Math.hypot(w, h) * .6}" ry="${h * .27}" transform="rotate(${-Math.atan2(h * .56, w) * 57.3} ${w * .5} ${h * .34})" fill="url(#eg-q2)"/>${dust}${eggStars(s, w / 14, h * .8, 77)}
       <g id="egg-full" opacity="0" transform="translate(${on(.5)[0]} ${on(.5)[1] - 104 * z})"><circle r="${265 * z}" fill="url(#eg-q9)"/><circle r="${150 * z}" fill="#fff3d3"/><g fill="#f1dcae" opacity=".6"><circle cx="${-78 * z}" cy="${-62 * z}" r="${20 * z}"/><circle cx="${88 * z}" cy="${-38 * z}" r="${27 * z}"/><circle cx="${-98 * z}" cy="${28 * z}" r="${13 * z}"/><circle cx="${30 * z}" cy="${-116 * z}" r="${12 * z}"/></g></g>
       <g id="egg-crescent" transform="translate(${w * .88} ${h * .16})"><path d="M8 -19A20 20 0 1 0 19 9A16 16 0 0 1 8 -19Z" fill="#fff0c9"/></g>
       ${cloud(w * .5, h * .97, 1.9, '#8d62b5', .55)}${cloud(w * .3, h * 1.03, 1.7, '#a67cc9', .6)}${cloud(w * .72, h * 1.03, 1.8, '#a67cc9', .6)}
-      <g id="egg-lines" fill="none" stroke-linecap="round"></g><g id="egg-birds"></g>
+      <g id="egg-birds"></g><g id="egg-bays"></g><g id="egg-posts"></g><g id="egg-perch"></g><g id="egg-lines" fill="none" stroke-linecap="round"></g>
+      <g id="egg-dots">${stars.map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="glow" r="26" fill="url(#eg-q6)" opacity=".55"/><path d="M0 -8Q1.3 -1.3 8 0Q1.3 1.3 0 8Q-1.3 1.3 -8 0Q-1.3 -1.3 0 -8Z" fill="#fff8e0"/></g>`).join('')}</g>
       <g id="egg-people"><g id="egg-a">${cowherd}</g><g id="egg-b">${weaver}</g></g>
-      ${cloud(xa - 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(xb + 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(w * .04, h * .97, 1.2, 'url(#eg-q5)', .9)}${cloud(w * .97, h * .98, 1.2, 'url(#eg-q5)', .9)}
-      <g id="egg-dots">${stars.map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="glow" r="26" fill="url(#eg-q6)" opacity=".55"/><path d="M0 -8Q1.3 -1.3 8 0Q1.3 1.3 0 8Q-1.3 1.3 -8 0Q-1.3 -1.3 0 -8Z" fill="#fff8e0"/></g>`).join('')}</g>`);
+      ${cloud(xa - 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(xb + 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(w * .04, h * .97, 1.2, 'url(#eg-q5)', .9)}${cloud(w * .97, h * .98, 1.2, 'url(#eg-q5)', .9)}`);
     const people = (ua, ub) => [['a', ua, -1], ['b', ub, 1]].forEach(([id, u, d]) => {
       const [x, y] = on(u), wait = Math.max(0, 1 - Math.min(u, 1 - u) / .08);          // they start behind their clouds, beside the bridge
-      s.q('#egg-' + id).setAttribute('transform', `translate(${x + d * wait * (wide ? 54 : 34)} ${y - 5 + wait * (wide ? 34 : 30)}) scale(${-d * z} ${z})`);
+      s.q('#egg-' + id).setAttribute('transform', `translate(${x + d * wait * (wide ? 54 : 34)} ${y + 1 + wait * (wide ? 34 : 30)}) scale(${-d * z} ${z})`);
     });
     people(0, 1);
     const mem = s.mem; mem.n = mem.n || 0;                       // how many stars are connected
     let line = null, finished = false, flock = [];
     const dots = [...s.q('#egg-dots').children], lines = s.q('#egg-lines');
     const mark = () => dots.forEach((d, i) => d.firstChild.setAttribute('opacity', i < mem.n ? 1 : .5));
-    function perch(seg, quick) {                 // three magpies settle along one stretch of the bridge
-      for (let j = 0; j < (wide ? 3 : 2); j++) {
-        const u = (seg + (j + .5) / (wide ? 3 : 2)) / (N - 1), [x, y] = on(u), left = rand() < .5, g = s.add(bird, s.q('#egg-birds')), sx = left ? -60 : w + 60, sy = eggRnd(.05, .5) * h, z = (wide ? .92 : .74);
-        const face = left ? 1 : -1, b = { g, x, y: y + 5, ph: rand() * 6, z, face, done: false }; flock.push(b);
-        const land = () => { b.done = true; const wing = g.querySelector('.egg-flap'); wing.style.animation = 'none'; wing.setAttribute('transform', 'translate(-3 -5) rotate(-52) scale(.8)'); };
-        if (quick || s.calm) { land(); continue; }
-        s.tween(1000 + j * 190, t => { const e = eggOut(t); g.setAttribute('transform', `translate(${sx + (x - sx) * e} ${sy + (b.y - sy) * e - Math.sin(t * Math.PI) * 46}) scale(${face * z} ${z}) rotate(${-14 * (1 - t)})`); }).then(land);
-      }
+    function perch(seg, quick) {                 // magpies come to carry the new bay, and two rest on the railing
+      const n = N - 1, two = wide && seg !== 3, spots = (seg % 6 === 0 && wide ? [seg ? .2 : .8] : two ? [.27, .77] : [.5]).map(f => [(seg + f) / n, 0]);
+      if (wide ? seg === 1 || seg === 5 : seg % 6 === 0) spots.push([(seg + .5) / n, 1]);
+      spots.forEach(([u, rest], j) => {
+        const [x, y] = up(u, rest ? 33 * R : -31 * R), left = u < .5, g = s.add(rest ? resting : flying, s.q(rest ? '#egg-perch' : '#egg-birds')), sx = left ? -60 : w + 60, sy = eggRnd(.1, .6) * h, z = (rest ? .8 : .7) * (wide ? 1 : .72), face = left ? 1 : -1;
+        const b = { g, x, y, ph: rand() * 6, z, face, rest, done: false }; flock.push(b);
+        if (quick || s.calm) { b.done = true; return; }
+        s.tween(1000 + j * 190, t => { const e = eggOut(t); g.setAttribute('transform', `translate(${sx + (x - sx) * e} ${sy + (y - sy) * e - Math.sin(t * Math.PI) * 46}) scale(${face * z} ${z}) rotate(${-14 * (1 - t)})`); }).then(() => { b.done = true; });
+      });
     }
     const segment = i => { const [a, b] = [stars[i - 1], stars[i]]; lines.insertAdjacentHTML('beforeend', `<path d="M${a}L${b}" stroke="#ffd98a" stroke-width="7" opacity=".28"/><path d="M${a}L${b}" stroke="#fff3cf" stroke-width="2.2"/>`); };
+    function build(i, quick) {                   // the bay between two joined stars rises into place
+      const parts = [[bay(i), '#egg-bays'], ...(i === 1 ? [[post(0), '#egg-posts']] : []), [post(i), '#egg-posts']].map(([html, to]) => s.add(html, s.q(to)));
+      if (!quick && !s.calm) parts.forEach((g, j) => { g.setAttribute('opacity', 0); s.tween(620 + j * 120, t => { g.setAttribute('opacity', Math.min(1, t * 2)); g.setAttribute('transform', `translate(0 ${26 * (1 - eggBack(t))})`); }); });
+    }
     function join(i) {
       if (finished || i !== mem.n) return false;
       mem.n++; mark(); const [x, y] = stars[i];
       bits.burst(x, y, 14, 130, () => ({ color: eggPick(['#fff0b8', '#ffc4e0']), size: eggRnd(.5, 1.2), life: eggRnd(.5, .9), g: 0, drag: 2.5 }));
-      if (i) { segment(i); perch(i - 1); }
+      if (i) { segment(i); build(i); perch(i - 1); }
       if (mem.n === N) meet(); else s.say(mem.n === 1 ? 'Now draw a line to the next star.' : `${mem.n} of ${N} stars joined. The magpies are coming.`);
       return true;
     }
     function meet(quick) {
       finished = true; line = null;
-      const apart = 60.5 * z / (xb - xa);      // close enough for their hands to meet
-      const moonrise = e => { s.q('#egg-full').setAttribute('opacity', e); s.q('#egg-crescent').setAttribute('opacity', 1 - e); s.q('#egg-dots').setAttribute('opacity', 1 - .75 * e); };
+      const apart = 35 * z / (xb - xa);      // close enough for their hands to meet
+      const moonrise = e => { s.q('#egg-full').setAttribute('opacity', e); s.q('#egg-crescent').setAttribute('opacity', 1 - e); ['#egg-dots', '#egg-lines'].forEach(id => s.q(id).setAttribute('opacity', 1 - e)); };
       if (quick) { people(.5 - apart, .5 + apart); moonrise(1); return; }
       s.say('The bridge is ready…');
       s.after(1300, () => s.tween(s.calm ? 1 : 3000, t => { const e = eggIO(t) * (.5 - apart), step = s.calm ? 0 : Math.abs(Math.sin(t * 34)) * 2.5 * (t < 1 ? 1 : 0); people(e, 1 - e); moonrise(eggIO(Math.max(0, t * 1.6 - .6))); s.q('#egg-people').setAttribute('transform', `translate(0 ${-step})`); }).then(() => {
@@ -6137,7 +6174,7 @@ EGGS.qixi = {
     s.up = () => { line = null; };
     s.key = () => { if (!join(mem.n)) s.say('Together again. Happy Qixi Festival!'); };
     s.frame = (dt, t) => {
-      flock.forEach(b => { if (b.done) b.g.setAttribute('transform', `translate(${b.x} ${b.y + (s.calm ? 0 : Math.sin(t * 1.6 + b.ph) * 1.5)}) scale(${b.face * b.z} ${b.z})`); });
+      flock.forEach(b => { if (b.done) b.g.setAttribute('transform', `translate(${b.x} ${b.y + (s.calm || b.rest ? 0 : Math.sin(t * 1.6 + b.ph) * 1.5)}) scale(${b.face * b.z} ${b.z})`); });
       if (!finished && mem.n < N) {              // a ring pulses around the next star
         const [x, y] = stars[mem.n], u = s.calm ? .4 : (t * .8) % 1;
         ctx.strokeStyle = '#fff0b8'; ctx.lineWidth = 2; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.arc(x, y, 9 + u * 19, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
@@ -6146,7 +6183,7 @@ EGGS.qixi = {
       if (!s.calm && Math.random() < dt * .25) bits.add({ x: eggRnd(w * .2, w), y: eggRnd(0, h * .2), vx: -340, vy: 150, color: '#ffffff', size: 1, life: .7, g: 0, drag: .2 });
       bits.draw(dt);
     };
-    for (let i = 1; i < mem.n; i++) { segment(i); perch(i - 1, true); }
+    for (let i = 1; i < mem.n; i++) { segment(i); build(i, true); perch(i - 1, true); }
     mark(); if (mem.n === N) meet(true);
     s.say(finished ? 'Together again. Happy Qixi Festival!' : 'Join the stars to build a bridge. Start with the pulsing one.');
   }
