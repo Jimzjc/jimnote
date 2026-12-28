@@ -149,6 +149,33 @@
   @keyframes eggTwinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
   .egg-tw { animation: eggTwinkle 3.6s ease-in-out infinite; }
   @media (max-width: 519px) { .egg-box { height: 380px; } }
+  .egg-hide { opacity: 0; pointer-events: none; }
+  .egg-ring { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(0 0 0 / .55); pointer-events: none; }
+  .egg-card { position: absolute; left: 50%; bottom: 1rem; width: min(23rem, calc(100% - 2rem)); margin-left: calc(min(23rem, 100% - 2rem) / -2); padding: 1rem 1.25rem; border-radius: 1rem; background: #fffaf1; color: #33211a; box-shadow: 0 1px 0 #fff inset, 0 18px 40px -12px rgb(0 0 0 / .55); font-weight: 500; line-height: 1.4; text-align: center; cursor: default; animation: eggCard .45s cubic-bezier(.2,1.2,.4,1); transition: opacity .3s, transform .3s; }
+  .egg-card.bye { opacity: 0; transform: translateY(8px); }
+  .egg-card button { display: block; width: 100%; min-height: 2.5rem; margin-top: .5rem; padding: .375rem .75rem; border-radius: .625rem; border: 1px solid rgb(51 33 26 / .22); font-size: .9375rem; font-weight: 500; transition: background-color .15s, border-color .15s; }
+  .egg-card button:hover { background: #ffeecb; border-color: #c98a2b; }
+  .egg-card button:focus-visible { outline: 2px solid #b4552d; outline-offset: 1px; }
+  .egg-card button:disabled { opacity: .45; text-decoration: line-through; background: none; }
+  @keyframes eggCard { from { opacity: 0; transform: translateY(16px) scale(.94); } }
+  .egg-peek { position: absolute; z-index: 5; overflow: hidden; display: block; padding: 0; -webkit-tap-highlight-color: transparent; }
+  .egg-peek:focus-visible { outline: 3px solid #2dd4bf; border-radius: .5rem; }
+  .egg-peek > span { position: absolute; left: 0; width: 100%; }
+  .egg-peek svg { display: block; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
+  @keyframes eggNudge { 0%, 88%, 100% { transform: rotate(0); } 90% { transform: rotate(-9deg); } 93% { transform: rotate(8deg); } 96% { transform: rotate(-5deg); } }
+  .egg-nudge { animation: eggNudge 5s ease-in-out infinite; transform-origin: 50% 90%; }
+  .egg-fb, .egg-nudge, .egg-sway, .egg-bob, .egg-flick, .egg-drift, .egg-flap { transform-box: fill-box; }
+  .egg-sway { transform-origin: 50% 0; animation: eggSway 4.5s ease-in-out infinite alternate; }
+  @keyframes eggSway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+  .egg-bob { animation: eggBob 3.2s ease-in-out infinite alternate; }
+  @keyframes eggBob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
+  .egg-flick { animation: eggFlick 2.2s linear infinite; }
+  @keyframes eggFlick { 0%, 100% { opacity: 1; } 18% { opacity: .82; } 32% { opacity: .97; } 55% { opacity: .78; } 74% { opacity: .95; } }
+  .egg-drift { animation: eggDrift 40s ease-in-out infinite alternate; }
+  @keyframes eggDrift { from { transform: translateX(-22px); } to { transform: translateX(22px); } }
+  .egg-flap { transform-origin: 50% 100%; animation: eggFlap .34s ease-in-out infinite alternate; }
+  @keyframes eggFlap { from { transform: scaleY(1); } to { transform: scaleY(-.5); } }
+  @media (prefers-reduced-motion: reduce) { .egg-card, .egg-nudge, .egg-sway, .egg-bob, .egg-flick, .egg-drift, .egg-flap { animation: none; } .egg-peek svg { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .egg { transition: none; } .egg-hi .egg-ico, .egg-tw { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .toss-r, .toss-l, .zap, .floatup { animation: none; } }
 </style>
@@ -4717,16 +4744,16 @@ function chineseHolidaysOn(t) {
   const [newYear, dragonBoat, qixi, midAutumn, doubleNinth] = (LUNAR_DAYS[y] || '').split(' ');
   const after = n => { const d = new Date(y, t.getMonth(), t.getDate() - n); return (d.getMonth() + 1) + '-' + d.getDate() === newYear; };   // n days after Lunar New Year?
   return [
-    [after(-1), 'Happy Lunar New Year’s Eve!', 'lantern'],
-    [after(0), 'Happy Lunar New Year!', 'lantern'],
-    [after(14), 'Happy Lantern Festival!', 'lantern'],
+    [after(-1), 'Happy Lunar New Year’s Eve!', 'lantern', 'lunar'],
+    [after(0), 'Happy Lunar New Year!', 'lantern', 'lunar'],
+    [after(14), 'Happy Lantern Festival!', 'lantern', 'lantern'],
     [md === '4-' + solarTerm(y, 4.81), 'Have a peaceful Qingming Festival.', 'flower'],
-    [md === dragonBoat, 'Happy Dragon Boat Festival!', 'boat'],
-    [md === qixi, 'Happy Qixi Festival!', 'heart'],
-    [md === midAutumn, 'Happy Mid-Autumn Festival!', 'moon'],
+    [md === dragonBoat, 'Happy Dragon Boat Festival!', 'boat', 'dragonboat'],
+    [md === qixi, 'Happy Qixi Festival!', 'heart', 'qixi'],
+    [md === midAutumn, 'Happy Mid-Autumn Festival!', 'moon', 'midautumn'],
     [md === doubleNinth, 'Happy Double Ninth Festival!', 'flower'],
     [md === '12-' + (solarTerm(y, 21.94) - (y === 2021 ? 1 : 0)), 'Happy Winter Solstice Festival!', 'bowl'],
-  ].filter(h => h[0]).map(([, text, icon]) => ({ text, icon }));
+  ].filter(h => h[0]).map(([, text, icon, egg]) => ({ text, icon, egg }));
 }
 // Holidays on a date as {text, icon, egg}; egg names an interactive scene in EGGS, if there is one. Solemn days get a respectful line, not a cheerful one.
 function holidaysOn(t) {
@@ -4736,25 +4763,25 @@ function holidaysOn(t) {
   const key = d => (d.getMonth() + 1) + '-' + d.getDate();
   return [
     ['1-1', 'Happy New Year!', 'sparkle', 'newyear'],
-    ['2-14', 'Happy Valentine’s Day!', 'heart'],
+    ['2-14', 'Happy Valentine’s Day!', 'heart', 'valentine'],
     [nth(2, 1, 3), 'Happy Family Day!', 'heart'],
-    ['3-17', 'Happy St. Patrick’s Day!', 'sparkle'],
+    ['3-17', 'Happy St. Patrick’s Day!', 'sparkle', 'stpatrick'],
     [key(goodFriday), 'Have a peaceful Good Friday.', 'flower'],
-    [key(easter), 'Happy Easter!', 'flower'],
+    [key(easter), 'Happy Easter!', 'flower', 'easter'],
     [nth(5, 0, 2), 'Happy Mother’s Day!', 'flower'],
     ['5-' + (24 - (new Date(y, 4, 24).getDay() + 6) % 7), 'Happy Victoria Day!', 'leaf'],   // the Monday before May 25
     [nth(6, 0, 3), 'Happy Father’s Day!', 'heart'],
     ['6-21', 'Happy National Indigenous Peoples Day!', 'sun'],
     ['6-24', 'Happy Saint-Jean-Baptiste Day!', 'sparkle'],
-    ['7-1', 'Happy Canada Day!', 'leaf'],
+    ['7-1', 'Happy Canada Day!', 'leaf', 'canada'],
     [nth(8, 1, 1), 'Happy Civic Holiday!', 'sun'],
     [nth(9, 1, 1), 'Happy Labour Day!', 'leaf'],
     ['9-30', 'Today is the National Day for Truth and Reconciliation.', 'heart'],
-    [nth(10, 1, 2), 'Happy Thanksgiving!', 'leaf'],
-    ['10-31', 'Happy Halloween!', 'moon'],
+    [nth(10, 1, 2), 'Happy Thanksgiving!', 'leaf', 'thanksgiving'],
+    ['10-31', 'Happy Halloween!', 'moon', 'halloween'],
     ['11-11', 'Remembrance Day. Lest we forget.', 'flower'],
-    ['12-24', 'Happy Christmas Eve!', 'tree'],
-    ['12-25', 'Merry Christmas!', 'tree'],
+    ['12-24', 'Happy Christmas Eve!', 'tree', 'christmas'],
+    ['12-25', 'Merry Christmas!', 'tree', 'christmas'],
     ['12-26', 'Happy Boxing Day!', 'gift'],
     ['12-31', 'Happy New Year’s Eve!', 'sparkle', 'newyear'],
   ].filter(h => h[0] === md).map(([, text, icon, egg]) => ({ text, icon, egg })).concat(chineseHolidaysOn(t));
@@ -4778,14 +4805,14 @@ function greetingInner() {
   const g = greetingFor();
   const body = `<span class="egg-ico shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
     <span class="block min-w-0"><span class="block text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</span><span class="block text-sm opacity-70">${g.sub}</span></span>`;
-  return eggToday() ? `<button id="eggbtn" class="egg-hi flex items-center gap-4 min-w-0" aria-expanded="false" aria-controls="eggslot">${body}</button>` : body;
+  return eggsToday().length ? `<button id="eggbtn" class="egg-hi flex items-center gap-4 min-w-0" aria-expanded="false" aria-controls="eggslot">${body}</button>` : body;
 }
 const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 mb-4"><div class="flex items-center gap-4 px-5 py-4"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></div><div id="eggslot"></div></section>`;
 // Keep it right when the page stays open into the evening or past midnight
 let greetShown = '';
 function refreshGreeting() {
   const now = JSON.stringify(greetingFor()), el = document.getElementById('greettext');
-  if (egg && egg.id !== eggToday()) closeEgg();          // the holiday is over
+  if (egg && !eggsToday().includes(egg.id)) closeEgg();          // the holiday is over
   if (el && now !== greetShown) { el.innerHTML = greetingInner(); mountEgg(); }
   greetShown = now;
   if (el) loadWeather();
@@ -4802,11 +4829,17 @@ document.addEventListener('visibilitychange', refreshGreeting);
      s.w, s.h        size in CSS pixels (every drawing uses these units)
      s.back(svg)     sets the backdrop; s.ctx is a canvas above it
      s.frame         called on every animation frame with (dt, t) in seconds
-     s.tap           called with {x, y} when the stage is clicked or tapped
-     s.key           called for Enter or Space while the stage has focus
+     s.tap           called with {x, y} and the SVG element when the stage is clicked or tapped
+     s.down/move/up  called with {x, y} for dragging and swiping
+     s.items         returns the things you can reach with the arrow keys: [{x, y, label, go}]
+     s.key           called for Enter or Space when no item is selected
+     s.front(svg)    a layer above the canvas; s.add(svg, parent) adds to a layer
+     s.tween(ms, fn) calls fn(0 to 1) every frame, then resolves
+     s.card(html)    a paper note at the bottom of the stage
+     s.mem           kept while the panel stays open, even when the window is resized
      s.after(ms, fn) a timer that is cancelled when the stage closes
      s.say(text)     the line under the stage (also read by screen readers)
-   Add ?holiday=newyear to the address to see a scene on any day.
+   Add ?holiday=newyear (or any other name in EGGS) to the address to see a scene on any day.
    ===================================================================== */
 const EGGS = {};
 const eggPreview = (() => { try { return new URLSearchParams(location.search).get('holiday'); } catch (e) { return null; } })();
@@ -4823,7 +4856,10 @@ function greetDate() {
   }
   return eggPreviewDay || new Date();
 }
-const eggToday = () => { const h = holidaysOn(greetDate()).find(h => h.egg && EGGS[h.egg]); return h ? h.egg : null; };
+// Two holidays can share a day (Lantern Festival and Valentine's Day in 2033): opening the panel again shows the other one
+const eggsToday = () => holidaysOn(greetDate()).map(h => h.egg).filter(id => id && EGGS[id]);
+let eggTurn = 0;
+const eggNext = () => { const ids = eggsToday(), at = Math.max(0, ids.indexOf(eggPreview)); return ids[(at + eggTurn++) % ids.length]; };
 
 const eggRnd = (a, b) => a + Math.random() * (b - a);
 const eggPick = list => list[Math.floor(Math.random() * list.length)];
@@ -4841,17 +4877,37 @@ function openEgg(id) {
         <button class="egg-btn" data-close aria-label="Close the holiday scene"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button></div>
     </div>`;
   const box = el.querySelector('.egg-box');
-  egg = { id, el, box, stage: null, raf: 0, w: 0 };
+  egg = { id, el, box, stage: null, raf: 0, w: 0, mem: {} };
   el.querySelector('[data-close]').onclick = () => closeEgg();
-  box.onclick = e => {
-    const r = box.getBoundingClientRect(), s = egg && egg.stage;
-    if (s && s.tap) s.tap({ x: e.clientX - r.left, y: e.clientY - r.top });
+  const at = e => { const r = box.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const live = () => egg && egg.el === el && egg.stage;
+  box.onclick = e => { const s = live(); if (s && s.tap && !e.target.closest('.egg-card')) s.tap(at(e), e.target); };
+  let finger = null;                           // the pointer being dragged; other fingers are ignored
+  box.onpointerdown = e => {
+    const s = live();
+    if (!s || !s.down || finger !== null || e.button || e.target.closest('.egg-card')) return;
+    finger = e.pointerId; box.setPointerCapture(finger); s.pick(null); s.down(at(e), e.target);
   };
+  box.onpointermove = e => { const s = live(); if (s && s.move && e.pointerId === finger) s.move(at(e)); };
+  box.onpointerup = box.onpointercancel = e => { if (e.pointerId !== finger) return; finger = null; const s = live(); if (s && s.up) s.up(at(e)); };
   box.onkeydown = e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    if (!e.repeat && egg.stage && egg.stage.key) egg.stage.key();
+    const s = live(), dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!s || e.target !== box) return;
+    if (dir && s.items) {
+      e.preventDefault(); e.stopPropagation();
+      const list = s.items(), c = s.picked && list.find(i => i.label === s.picked.label && Math.hypot(i.x - s.picked.x, i.y - s.picked.y) < 30);
+      if (!c) return s.pick(list[0]);
+      const ahead = list.filter(i => i !== c).map(i => { const x = i.x - c.x, y = i.y - c.y, on = x * dir[0] + y * dir[1]; return { i, on, far: on + 2.2 * Math.abs(x * dir[1] - y * dir[0]) }; }).filter(o => o.on > 1);
+      if (ahead.length) s.pick(ahead.sort((a, b) => a.far - b.far)[0].i);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (e.repeat) return;
+      if (s.picked) { const go = s.picked.go; s.pick(null); go(); }
+      else if (s.key) s.key();
+      else if (s.items) s.pick(s.items()[0]);
+    }
   };
+  box.onblur = () => { const s = live(); if (s) s.pick(null); };
   el.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); closeEgg(); } };
   egg.sizer = new ResizeObserver(() => { if (egg && egg.el === el && box.clientWidth && box.clientWidth !== egg.w) startEgg(); });
   egg.sizer.observe(box);
@@ -4865,14 +4921,35 @@ function startEgg() {
   stopEggStage();
   box.innerHTML = '';
   const cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
-  const s = { box, w: box.clientWidth, h: box.clientHeight, cv, dpr, calm: reducedMotion(), date: greetDate(), timers: [] };
+  const s = { box, w: box.clientWidth, h: box.clientHeight, cv, dpr, calm: reducedMotion(), date: greetDate(), timers: [], tweens: [], mem: egg.mem };
   egg.w = s.w; egg.stage = s;
   cv.width = Math.round(s.w * dpr); cv.height = Math.round(s.h * dpr);
   s.ctx = cv.getContext('2d');
-  s.back = svg => box.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${s.w} ${s.h}" aria-hidden="true">${svg}</svg>`);
-  s.after = (ms, fn) => s.timers.push(setTimeout(fn, ms));
+  const layer = (svg, extra) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 ${s.w} ${s.h}" aria-hidden="true"${extra}>${svg}</svg>`; return t.content.firstChild; };
+  s.back = svg => { const n = layer(svg, ''); box.prepend(n); return n; };
+  s.front = svg => { const n = layer(svg, ' style="pointer-events:none"'); box.appendChild(n); return n; };
+  s.add = (svg, parent) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = svg; return parent.appendChild(g); };
+  s.q = sel => box.querySelector(sel);
+  s.all = sel => [...box.querySelectorAll(sel)];
+  s.tween = (ms, fn) => new Promise(done => s.tweens.push({ ms, fn, done, at: 0 }));
+  s.pick = item => {
+    s.picked = item || null;
+    let ring = s.q('.egg-ring');
+    if (!item) { if (ring) ring.remove(); return; }
+    if (!ring) { ring = document.createElement('div'); ring.className = 'egg-ring'; box.appendChild(ring); }
+    ring.style.left = item.x + 'px'; ring.style.top = item.y + 'px';
+    s.say(item.label);
+  };
+  s.card = html => {
+    s.all('.egg-card').forEach(c => c.remove());
+    if (!html) return null;
+    const c = document.createElement('div'); c.className = 'egg-card'; c.innerHTML = html;
+    return box.appendChild(c);
+  };
+  s.after = (ms, fn) => s.timers.push(setTimeout(() => { if (egg && egg.stage === s) fn(); }, ms));
   s.say = text => { const p = el.querySelector('.egg-say'); if (p.textContent !== text) p.textContent = text; };
   box.appendChild(cv);
+  box.style.touchAction = EGGS[id].swipe ? 'none' : 'manipulation';   // swiping scenes don't scroll the page
   box.setAttribute('aria-label', EGGS[id].label);
   EGGS[id].play(s);
   runEgg();
@@ -4883,6 +4960,7 @@ function runEgg() {
   const loop = now => {
     if (!egg || !egg.el.isConnected) return;          // away from the deck list: mountEgg() resumes it
     const s = egg.stage, dt = Math.min(.04, (now - last) / 1000); last = now;
+    s.tweens = s.tweens.filter(w => { w.at += dt * 1000; const k = Math.min(1, w.at / w.ms); w.fn(k); if (k < 1) return true; w.done(); });
     if (s.frame) { s.ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0); s.ctx.clearRect(0, 0, s.w, s.h); s.frame(dt, now / 1000); }
     egg.raf = requestAnimationFrame(loop);
   };
@@ -4891,6 +4969,7 @@ function runEgg() {
 function stopEggStage() {
   cancelAnimationFrame(egg.raf);
   if (egg.stage) egg.stage.timers.forEach(clearTimeout);
+  clearPeeks();
   egg.stage = null;
 }
 function closeEgg(now = false) {
@@ -4905,8 +4984,9 @@ function closeEgg(now = false) {
 // The deck list is redrawn often (Sync, sorting, new decks): put the open stage back into the new panel
 function mountEgg() {
   const slot = document.getElementById('eggslot'), b = document.getElementById('eggbtn');
-  if (b) { b.onclick = () => egg ? closeEgg() : openEgg(eggToday()); b.setAttribute('aria-expanded', String(!!egg)); }
+  if (b) { b.onclick = () => egg ? closeEgg() : openEgg(eggNext()); b.setAttribute('aria-expanded', String(!!egg)); }
   if (egg && slot && egg.el.parentNode !== slot) { slot.appendChild(egg.el); if (egg.stage) runEgg(); }
+  placePeeks();
 }
 
 /* ---------- Fireworks ----------
@@ -4914,6 +4994,7 @@ function mountEgg() {
    down by gravity. Every spark is a short streak drawn with additive light, and
    the water below shows a rippling mirror image of the sky. */
 const FW_COLORS = { gold: '#ffcf6b', amber: '#ff9d3c', coral: '#ff6f61', rose: '#ff7eb6', teal: '#3fe0c8', mint: '#a5f5cf', sky: '#7cc4ff', white: '#fff4dc' };
+const FW_PAIRS = (C => [[C.gold, C.white], [C.teal, C.mint], [C.coral, C.gold], [C.rose, C.white], [C.sky, C.teal], [C.amber, C.rose]])(FW_COLORS);
 const fwGlows = {};
 function fwGlow(color) {                       // a soft round light, drawn once per colour
   if (fwGlows[color]) return fwGlows[color];
@@ -4923,9 +5004,8 @@ function fwGlow(color) {                       // a soft round light, drawn once
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return fwGlows[color] = c;
 }
-function fireworks(s, { base, top = 30 }) {
+function fireworks(s, { base, top = 30, pairs = FW_PAIRS, kinds = ['peony', 'peony', 'willow', 'ring', 'crackle', 'palm'], shape }) {
   const { ctx, w, h } = s, C = FW_COLORS, size = Math.min(1, .62 + w / 2200);
-  const pairs = [[C.gold, C.white], [C.teal, C.mint], [C.coral, C.gold], [C.rose, C.white], [C.sky, C.teal], [C.amber, C.rose]];
   let shells = [], sparks = [], flashes = [], lastPair = -1;
   const spark = p => { if (sparks.length < 2600) sparks.push({ life: 1, age: 0, drag: 1.7, g: 34, size: 1.7, tail: .05, ...p }); };
   function burst(x, y, kind, colors) {
@@ -4947,6 +5027,8 @@ function fireworks(s, { base, top = 30 }) {
         spark({ x, y, vx: u * Math.cos(turn) - v * Math.sin(turn), vy: u * Math.sin(turn) + v * Math.cos(turn), color: a, life: 1.6, size: 2 });
       }
       ball(n * .55, V * .55, () => ({ color: b, life: eggRnd(1.1, 1.5) }));
+    } else if (kind === 'shape') {             // sparks thrown into an outline: [[x, y], ...] from -1 to 1
+      shape.forEach(([u, v], i) => [1, .55].forEach(k => (k === 1 || i % 2) && spark({ x, y, vx: u * V * k * 1.15, vy: v * V * k * 1.15, color: k === 1 ? a : b, life: k === 1 ? 2 : 1.5, g: 14, size: 2 })));
     } else {                                   // palm: a few thick, long arms
       for (let i = 0; i < 13; i++) {
         const t = i / 13 * Math.PI * 2 + eggRnd(-.1, .1);
@@ -4955,19 +5037,20 @@ function fireworks(s, { base, top = 30 }) {
       ball(n >> 2, V * .3, () => ({ color: b, life: 1, glint: true }));
     }
   }
-  // Sparks that fly out, hold as glowing text, then rain down
-  function write(text, x, y, maxW) {
+  // Sparks that fly out, hold as glowing text (or a leaf), then rain down
+  function write(text, x, y, maxW, path, colors = [C.gold, C.gold, C.white, C.amber]) {
     const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true });
     let px = 150; const font = () => `700 ${px}px Figtree, system-ui, sans-serif`;
     q.font = font(); px = Math.min(150, px * maxW / q.measureText(text).width);
     c.width = Math.ceil(maxW + 20); c.height = Math.ceil(px * 1.2);
-    q.font = font(); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, c.width / 2, c.height / 2);
+    if (path) { c.height = c.width; px = 190; q.translate(c.width / 2, c.height / 2); q.scale(maxW / 2, maxW / 2); q.fill(path); }
+    else { q.font = font(); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, c.width / 2, c.height / 2); }
     const d = q.getImageData(0, 0, c.width, c.height).data, step = px / 27;
     flashes.push({ x, y, age: 0, color: C.gold, r: 260 * size });
     for (let row = 0, yy = step / 2; yy < c.height; yy += step, row++) for (let xx = row % 2 ? step : step / 2; xx < c.width; xx += step)
       if (d[(Math.floor(yy) * c.width + Math.floor(xx)) * 4 + 3] > 128)
         sparks.push({ x, y, sx: x, sy: y, tx: x + xx - c.width / 2, ty: y + yy - c.height / 2, hold: eggRnd(2.9, 3.3), age: 0, life: 4.7, vx: 0, vy: 0, drag: .9, g: 55, tail: .05,
-          size: step * .25, phase: eggRnd(0, 6.3), color: eggPick([C.gold, C.gold, C.white, C.amber]) });
+          size: step * .25, phase: eggRnd(0, 6.3), color: eggPick(colors) });
   }
   return {
     busy: () => shells.length + sparks.length > 0,
@@ -4976,7 +5059,7 @@ function fireworks(s, { base, top = 30 }) {
       let i; do i = Math.floor(Math.random() * pairs.length); while (i === lastPair);
       lastPair = i;
       y = Math.max(top, Math.min(base - 90, y));
-      const go = () => done ? done(x, y) : burst(x, y, kind || eggPick(['peony', 'peony', 'willow', 'ring', 'crackle', 'palm']), pairs[i]);
+      const go = () => done ? done(x, y) : burst(x, y, kind || eggPick(kinds), pairs[i]);
       if (s.calm) return go();
       const x0 = x + (w / 2 - x) * .16 + eggRnd(-14, 14);
       shells.push({ x0, y0: base, x1: x, y1: y, age: 0, dur: .55 + (base - y) / 620, go });
@@ -5101,6 +5184,1026 @@ EGGS.newyear = {
     s.say(hint);
     // Opening: three fireworks across the sky once the panel has unfolded
     [[.24, .3, 'peony'], [.72, .22, 'willow'], [.48, .36, 'ring']].forEach(([x, y, kind], i) => s.after(450 + i * 420, () => fw.launch(w * x, h * y, kind)));
+  }
+};
+
+/* ---------- Shared drawing helpers for the scenes ---------- */
+// Gradients: eggLG('sky', '0 #123', '1 #456 .5') is used as url(#eg-sky); a stop is "offset colour opacity"
+const eggStops = st => st.map(x => { const [o, c, a] = x.split(' '); return `<stop offset="${o}" stop-color="${c}"${a ? ` stop-opacity="${a}"` : ''}/>`; }).join('');
+const eggLG = (id, ...st) => `<linearGradient id="eg-${id}" x1="0" y1="0" x2="0" y2="1">${eggStops(st)}</linearGradient>`;
+const eggRG = (id, ...st) => `<radialGradient id="eg-${id}">${eggStops(st)}</radialGradient>`;
+const eggOut = k => 1 - (1 - k) ** 3;                                     // ease out
+const eggIO = k => k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;       // ease in and out
+const eggBack = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;         // ease out with a small overshoot
+const eggStars = (s, n, bottom, seed = 7) => { const r = eggSeed(seed * 991); return Array.from({ length: n }, (_, i) => `<circle cx="${(r() * s.w).toFixed(1)}" cy="${(r() ** 1.4 * bottom).toFixed(1)}" r="${(.4 + r()).toFixed(2)}" fill="#fff6e6" opacity="${(.25 + r() * .6).toFixed(2)}"${i % 4 ? '' : ` class="egg-tw" style="animation-delay:-${(r() * 4).toFixed(1)}s"`}/>`).join(''); };
+// A smooth rolling hill across the stage
+const eggHill = (s, y, amp, waves, shift = 0) => { let d = `M0 ${s.h}`; for (let i = 0; i <= 40; i++) d += `L${(i / 40 * s.w).toFixed(1)} ${(y - amp * Math.sin(i / 40 * Math.PI * waves + shift)).toFixed(1)}`; return d + `V${s.h}Z`; };
+const EGG_LEAF = 'M-90 2030l45-863a95 95 0 0 0-111-98l-859 151 116-320a65 65 0 0 0-20-73l-941-762 212-99a65 65 0 0 0 34-79l-186-572 542 115a65 65 0 0 0 73-38l105-247 423 454a65 65 0 0 0 111-57l-204-1052 327 189a65 65 0 0 0 91-27l332-652 332 652a65 65 0 0 0 91 27l327-189-204 1052a65 65 0 0 0 111 57l423-454 105 247a65 65 0 0 0 73 38l542-115-186 572a65 65 0 0 0 34 79l212 99-941 762a65 65 0 0 0-20 73l116 320-859-151a95 95 0 0 0-111 98l45 863z';   // maple leaf, about 4000 units across
+const EGG_HEART = 'M0 .92C-1.35 .1-1.05-.92-.48-.92C-.18-.92 0-.7 0-.5C0-.7 .18-.92 .48-.92C1.05-.92 1.35 .1 0 .92z';
+// A picture drawn once on its own small canvas and then stamped many times; `draw` works around (0, 0)
+function eggSprite(size, dpr, draw) {
+  const c = document.createElement('canvas'); c.width = c.height = Math.ceil(size * dpr);
+  const q = c.getContext('2d'); q.scale(dpr, dpr); q.translate(size / 2, size / 2); draw(q); c.size = size;
+  return c;
+}
+function eggStamp(ctx, sp, x, y, { rot = 0, sx = 1, sy = 1, a = 1 } = {}) {
+  ctx.save(); ctx.globalAlpha *= a; ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(sx, sy);
+  ctx.drawImage(sp, -sp.size / 2, -sp.size / 2, sp.size, sp.size); ctx.restore();
+}
+// Small flying bits: sparkles, paper scraps, hearts. Each is {x, y, vx, vy, life} plus a sprite or a glow colour.
+function eggBits(s) {
+  let bits = [];
+  return {
+    add: b => bits.push({ age: 0, life: 1, g: 120, drag: 1, rot: eggRnd(0, 6), spin: eggRnd(-5, 5), size: 1, vx: 0, vy: 0, ...b }),
+    burst(x, y, n, speed, make) { for (let i = 0; i < (s.calm ? n / 3 : n); i++) { const a = eggRnd(0, 6.283), v = speed * eggRnd(.35, 1); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, ...make(i) }); } },
+    draw(dt) {
+      const { ctx } = s;
+      bits = bits.filter(b => {
+        b.age += dt; if (b.age >= b.life) return false;
+        const f = Math.exp(-b.drag * dt); b.vx *= f; b.vy = b.vy * f + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.spin * dt;
+        const k = b.age / b.life, a = k < .6 ? 1 : (1 - k) / .4;
+        if (b.sprite) eggStamp(ctx, b.sprite, b.x, b.y, { rot: b.rot, sx: b.size * (b.flat ? Math.cos(b.age * 7 + b.rot) : 1), sy: b.size, a });
+        else { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; const r = 7 * b.size; ctx.drawImage(fwGlow(b.color), b.x - r, b.y - r, r * 2, r * 2); ctx.restore(); }
+        return true;
+      });
+    }
+  };
+}
+
+/* Things that peek out from behind parts of the deck list (Easter eggs, the Halloween ghost).
+   They live in a layer over the page and follow the cards when the page changes. */
+let peeks = [];
+// Always n places, as [element, side, position from 0 to 1]; short pages reuse the header and headings
+function peekSpots(n) {
+  const vis = sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length);
+  const [head] = vis('header'), [hero] = vis('#app > section.eff-only'), [h1] = vis('#app h1'), cards = vis('#app article, #app [data-open]'), [none] = vis('#app .border-dashed');
+  const out = [];
+  if (cards.length) out.push([cards[0], 'top', .72], [cards[cards.length - 1], 'bottom', .24]);
+  if (none) out.push([none, 'top', .72], [none, 'bottom', .24]);
+  if (hero) out.push([hero, 'top', .56]);
+  if (h1) out.push([h1, 'top', .82]);
+  if (head) out.push([head, 'bottom', .47], [head, 'bottom', .12]);
+  if (cards.length > 2) out.splice(2, 0, [cards[cards.length >> 1], 'top', .4]);
+  if (h1) out.push([h1, 'top', .12]);
+  return out.slice(0, n);
+}
+function addPeek({ spot, w, h, show, svg, label, tap }) {      // `show` is how many of the h pixels stick out
+  const el = document.createElement('button');
+  el.className = 'egg-peek'; el.setAttribute('aria-label', label); el.innerHTML = `<span>${svg}</span>`;
+  const p = { el, spot, w, h, show }; el.onclick = () => tap(p);
+  peeks.push(p); placePeeks();
+  return p;
+}
+function dropPeek(p) { p.el.remove(); peeks = peeks.filter(x => x !== p); }
+function clearPeeks() { peeks.forEach(p => p.el.remove()); peeks = []; }
+function placePeeks() {
+  const spots = peeks.length && egg && egg.el.isConnected ? peekSpots(9) : [];
+  peeks.forEach(p => {
+    const at = spots[p.spot];
+    if (!at) return p.el.remove();
+    const [el, side, fx] = at, r = el.getBoundingClientRect(), inHeader = el.tagName === 'HEADER', up = side === 'top', st = p.el.style, home = inHeader ? el : document.body;
+    if (p.el.parentNode !== home) home.appendChild(p.el);
+    st.width = p.w + 'px'; st.height = p.show + 'px';
+    st.left = (inHeader ? r.width * fx : r.left + scrollX + (r.width - p.w) * fx) + 'px';
+    st.top = inHeader ? '100%' : (up ? r.top + scrollY - p.show : r.bottom + scrollY) + 'px';
+    const art = p.el.firstChild;
+    art.style.height = p.h + 'px'; art.style.top = up ? '0' : 'auto'; art.style.bottom = up ? 'auto' : '0'; art.style.rotate = up ? '' : '180deg';
+  });
+}
+new ResizeObserver(() => { if (peeks.length) placePeeks(); }).observe($app);
+
+/* Valentine's Day: hearts float out of an envelope. Pop one to read a note. */
+EGGS.valentine = {
+  label: 'Hearts floating out of an envelope. Press Enter to pop one and read its note.',
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), cx = w / 2, ey = h - 58;
+    const notes = ['You and this deck? A perfect match.', 'I’d pick you out of any shuffled pile.', 'You’re the definition to my term.', 'I’d never put you in the “still learning” pile.', 'Of all the cards, you’re the one I’d star.', 'My heart does a little flip for you.', 'You’re worth remembering.', 'We go together like question and answer.', 'You had me at “Create new deck”.', 'Take a break. You’re doing beautifully.', 'I’d review you every single day.', 'No hints needed: it’s you.'];
+    let queue = [], pops = 0, t0 = 0;
+    const cloud = (x, y, k, c, o) => `<g transform="translate(${x} ${y}) scale(${k})"><path class="egg-drift" style="animation-delay:-${x % 37}s" d="M-90 20C-112 20-112-8-88-10C-86-36-50-44-36-24C-24-50 22-50 30-20C52-34 80-18 74 2C96 2 96 20 78 20Z" fill="${c}" opacity="${o}"/></g>`;
+    s.back(`<defs>${eggLG('v1', '0 #4b1740', '.42 #a8325f', '.78 #f0798a', '1 #ffc3a6')}${eggRG('v2', '0 #ffe9cf .95', '.35 #ffd9b8 .5', '1 #ffd9b8 0')}${eggLG('v3', '0 #c9325c', '1 #8f1f47')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-v1)"/>${eggStars(s, w / 18, h * .4, 3)}
+      <circle cx="${cx}" cy="${h * .86}" r="${h * .62}" fill="url(#eg-v2)"/>
+      ${cloud(w * .14, h * .5, 1, '#ffb3ad', .35)}${cloud(w * .86, h * .38, .85, '#ffb3ad', .3)}${cloud(w * .72, h * .72, 1.25, '#ffd2bf', .45)}${cloud(w * .2, h * .8, 1.4, '#ffd2bf', .5)}
+      <g transform="translate(${cx} ${ey})"><path d="M-84 -26L-8 -92Q0 -98 8 -92L84 -26Z" fill="#fff1e3"/><path d="M-84 -26L-8 -92Q0 -98 8 -92L84 -26L76 -26L0 -86L-76 -26Z" fill="#f3cfc0"/><rect x="-84" y="-28" width="168" height="76" fill="url(#eg-v3)"/></g>`);
+    s.front(`<g transform="translate(${cx} ${ey})"><path d="M-84 -26L-6 26Q0 30 6 26L84 -26V50Q84 60 74 60H-74Q-84 60 -84 50Z" fill="#fff6ec"/><path d="M-82 56L-12 10M82 56L12 10" stroke="#edcdbf" stroke-width="2" stroke-linecap="round"/><path d="M-84 -26L-6 26Q0 30 6 26L84 -26" fill="none" stroke="#edcdbf" stroke-width="2"/><g transform="translate(0 27) scale(15)"><path d="${EGG_HEART}" fill="#d8345f"/><path d="M-.62 -.42Q-.52 -.68 -.3 -.62" fill="none" stroke="#ff9fb4" stroke-width=".13" stroke-linecap="round"/></g></g>`);
+    const heart = new Path2D(EGG_HEART);
+    const sprites = [['#ff8fa8', '#d92d5c'], ['#ffb199', '#ef5a5a'], ['#ffd0da', '#f07a9b'], ['#fff3ea', '#f6bfb4'], ['#e8559a', '#96216b']].map(([a, b]) => eggSprite(120, s.dpr, q => {
+      q.scale(44, 44); q.shadowColor = 'rgb(75 23 64 / .35)'; q.shadowBlur = 9 * s.dpr; q.shadowOffsetY = 4 * s.dpr;
+      const g = q.createRadialGradient(-.4, -.5, .05, 0, 0, 1.25); g.addColorStop(0, a); g.addColorStop(1, b); q.fillStyle = g; q.fill(heart);
+      q.shadowColor = 'transparent'; q.lineCap = 'round'; q.strokeStyle = 'rgb(255 255 255 / .75)'; q.lineWidth = .12; q.beginPath(); q.moveTo(-.68, -.28); q.quadraticCurveTo(-.66, -.62, -.38, -.68); q.stroke();
+    }));
+    const born = (y = ey - 10) => { const r = eggRnd(21, 34); return { r, x: cx, y, tx: eggRnd(.07, .93) * w, v: eggRnd(24, 42), ph: eggRnd(0, 6), sp: eggPick(sprites), from: y }; };
+    const at = b => { const k = eggOut(Math.min(1, (b.from0 - b.y) / (h * .5))); return b.x + (b.tx - b.x) * k + Math.sin(t0 * 1.1 + b.ph) * 9; };
+    let hearts = Array.from({ length: Math.round(8 + w / 160) }, (_, i) => { const b = born(); b.from0 = ey; b.y = ey - 40 - i * (h * .72) / 12; return b; }), next = .6;
+    const pop = b => {
+      hearts = hearts.filter(x => x !== b); pops++;
+      const x = at(b);
+      bits.burst(x, b.y, 16, 190, () => ({ sprite: b.sp, size: eggRnd(.1, .26), life: eggRnd(.6, 1.1), g: 160, drag: 2 }));
+      bits.burst(x, b.y, 10, 150, () => ({ color: '#ffd9c4', size: eggRnd(.5, 1.1), life: .6, g: 20, drag: 2.5 }));
+      if (!queue.length) queue = [...notes].sort(() => Math.random() - .5);
+      const text = queue.pop(), c = s.card(`<p>${text}</p>`);
+      c.style.pointerEvents = 'none';
+      s.say(text);
+      s.after(4200, () => { if (c.isConnected) { c.classList.add('bye'); s.after(320, () => c.remove()); s.say('Pop another heart for another note.'); } });
+      if (pops === 10) for (let i = 0; i < (s.calm ? 10 : 46); i++) bits.add({ x: cx, y: ey - 20, vx: eggRnd(-260, 260), vy: eggRnd(-560, -240), sprite: eggPick(sprites), size: eggRnd(.18, .5), life: eggRnd(1.8, 2.8), g: 260, drag: .7, spin: eggRnd(-2, 2) });
+    };
+    s.tap = p => {
+      const hit = hearts.map(b => [b, Math.hypot(at(b) - p.x, b.y - p.y) - b.r]).sort((a, b) => a[1] - b[1])[0];
+      if (hit && hit[1] < 12) pop(hit[0]);
+    };
+    s.key = () => { const b = hearts.filter(b => b.y > 30 && b.y < h - 130).sort((a, b) => a.y - b.y)[0]; if (b) pop(b); };
+    s.frame = (dt, t) => {
+      t0 = s.calm ? 0 : t; next -= dt;
+      if (next < 0 && hearts.length < 9 + w / 110) { next = eggRnd(.7, 1.3); const b = born(); b.from0 = b.from; hearts.push(b); }
+      hearts = hearts.filter(b => { b.y -= b.v * dt * (s.calm ? .4 : 1); return b.y > -50; });
+      hearts.forEach(b => { const k = Math.min(1, .35 + (b.from0 - b.y) / 110); eggStamp(ctx, b.sp, at(b), b.y, { rot: Math.sin(t0 * .9 + b.ph) * .16, sx: b.r / 44 * k, sy: b.r / 44 * k }); });
+      bits.draw(dt);
+    };
+    s.say('Pop a heart to read its note.');
+  }
+};
+
+/* St. Patrick's Day: one clover in the field has four leaves. Three rounds, each a little fuller. */
+EGGS.stpatrick = {
+  label: 'A field of clovers. Find the one with four leaves. Use the arrow keys to look around and Enter to pick.',
+  play(s) {
+    const { w, h } = s, bits = eggBits(s), leaf = 'M0 -1.5C-3 -5 -11.5 -9 -10 -15.6C-8.8 -20.6 -2.4 -20.4 0 -16.2C2.4 -20.4 8.8 -20.6 10 -15.6C11.5 -9 3 -5 0 -1.5Z';
+    const clover = n => { let d = `<path d="M0 0Q3 11 -2 21" fill="none" stroke="#2c7a3f" stroke-width="2.4" stroke-linecap="round"/>`; for (let i = 0; i < n; i++) d += `<g transform="rotate(${i * 360 / n})"><path d="${leaf}" fill="currentColor"/><path d="M-6.6 -11.4Q0 -6.4 6.6 -11.4" fill="none" stroke="#e6ffd6" stroke-opacity=".5" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -3V-14" stroke="#0d4a26" stroke-opacity=".25" stroke-width="1"/></g>`; return d; };
+    const svg = s.back(`<defs>${eggRG('p1', '0 #1f7a43', '.7 #0f5230', '1 #083a22')}${eggRG('p2', '0 #fff3b0 .95', '.4 #ffd95a .5', '1 #ffd95a 0')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-p1)"/><g id="egg-field"></g>`);
+    s.front(`<defs><radialGradient id="eg-p3" r=".75"><stop offset=".6" stop-color="#042614" stop-opacity="0"/><stop offset="1" stop-color="#042614" stop-opacity=".55"/></radialGradient></defs><rect width="${w}" height="${h}" fill="url(#eg-p3)"/>`);
+    const coin = eggSprite(26, s.dpr, q => { const g = q.createLinearGradient(-9, -9, 9, 9); g.addColorStop(0, '#fff1a8'); g.addColorStop(.5, '#f2b632'); g.addColorStop(1, '#b9771a'); q.fillStyle = g; q.beginPath(); q.arc(0, 0, 10, 0, 7); q.fill(); q.strokeStyle = '#fff3b8'; q.lineWidth = 1.4; q.beginPath(); q.arc(0, 0, 6.8, 0, 7); q.stroke(); });
+    const greens = ['#3f9d4e', '#57b25a', '#2f8a47', '#6cc067', '#4aa852'], word = ['the first', 'the second', 'the third'];
+    let list = [], lucky = null, misses = 0, busy = false;
+    s.mem.found = s.mem.found || 0;
+    function deal() {
+      const round = s.mem.found % 3, step = 41 - round * 5, size = 1.06 - round * .11, g = s.q('#egg-field');
+      const spots = [];
+      for (let y = 6, r = 0; y < h + 18; y += step * .84, r++) for (let x = (r % 2) * step / 2 - 4; x < w + 20; x += step) spots.push([x + eggRnd(-6, 6), y + eggRnd(-6, 6)]);
+      spots.sort(() => Math.random() - .5);
+      const inside = spots.findIndex(([x, y]) => x > 34 && x < w - 34 && y > 34 && y < h - 34);
+      spots.push(spots.splice(inside, 1)[0]);                         // drawn last, so nothing covers it
+      g.innerHTML = spots.map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${eggRnd(0, 360).toFixed(0)}) scale(${(size * eggRnd(.88, 1.1)).toFixed(2)})" style="color:${eggPick(greens)}"><g class="egg-fb" style="transform-origin:50% 50%">${clover(i === spots.length - 1 ? 4 : 3)}</g></g>`).join('');
+      list = spots.map(([x, y], i) => ({ x, y, el: g.children[i] })); lucky = list[list.length - 1]; misses = 0; busy = false;
+      if (!s.calm) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+    }
+    const pick = c => {
+      if (busy) return;
+      if (c !== lucky) {
+        c.el.firstChild.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-16deg)' }, { transform: 'rotate(13deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(0)' }], { duration: 420 });
+        s.say(++misses < 4 ? 'Just three leaves. Keep looking.' : 'Still hiding. Watch for a glint of gold.');
+        if (misses >= 4) bits.burst(lucky.x, lucky.y, 5, 30, () => ({ color: '#ffe27a', size: eggRnd(.8, 1.5), life: .9, g: 0 }));
+        return;
+      }
+      busy = true; s.mem.found++;
+      const x = Math.max(80, Math.min(w - 80, c.x)), y = Math.max(90, Math.min(h - 90, c.y)), g = c.el.parentNode;
+      const glow = s.add(`<circle r="105" fill="url(#eg-p2)"/>`, svg); svg.appendChild(c.el);
+      s.tween(700, k => { const e = eggBack(k), px = c.x + (x - c.x) * eggOut(k), py = c.y + (y - c.y) * eggOut(k); c.el.setAttribute('transform', `translate(${px} ${py}) rotate(${(1 - e) * 200}) scale(${1 + e * 2})`); c.el.style.color = '#8fe07c'; glow.setAttribute('transform', `translate(${px} ${py}) scale(${Math.max(0, e)})`); g.style.opacity = 1 - k * .5; });
+      bits.burst(x, y, 34, 330, () => ({ sprite: coin, flat: true, size: eggRnd(.6, 1.1), life: eggRnd(1.2, 2), g: 420, vy: eggRnd(-420, -60) }));
+      bits.burst(x, y, 18, 170, () => ({ color: '#ffe27a', size: eggRnd(.6, 1.5), life: 1, g: 10, drag: 2 }));
+      const n = s.mem.found;
+      s.say(n < 3 ? `You found ${word[n - 1]} one! The next field is fuller.` : n === 3 ? 'All three found. Luck is officially on your side.' : `That’s ${n} four-leaf clovers.`);
+      s.after(n === 3 ? 3600 : 2400, () => { c.el.remove(); glow.remove(); g.style.opacity = 1; deal(); s.say(n < 3 ? `Find the four-leaf clover. ${n} of 3 found.` : 'Find another four-leaf clover, if you like.'); });
+    };
+    s.tap = p => { const c = [...list].reverse().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; if (Math.hypot(c.x - p.x, c.y - p.y) < 34) pick(c); };
+    s.items = () => busy ? [] : [...list].sort((a, b) => Math.hypot(a.x - w / 2, a.y - h / 2) - Math.hypot(b.x - w / 2, b.y - h / 2)).filter(c => c.x > 4 && c.x < w - 4 && c.y > 4 && c.y < h - 4).map(c => ({ x: c.x, y: c.y, label: c === lucky ? 'Clover with four leaves' : 'Clover with three leaves', go: () => pick(c) }));
+    s.frame = dt => bits.draw(dt);
+    deal();
+    s.say(s.mem.found ? 'Find the four-leaf clover.' : 'One clover here has four leaves. Can you spot it?');
+  }
+};
+
+/* Easter: one egg is in the meadow and five are tucked behind parts of the deck list. */
+const eggEaster = (i, uid) => {                 // six painted eggs, about 30 x 40 around (0, 0)
+  const [a, b, c] = [['#ff9eb5', '#fff3f0', '#e2557b'], ['#7fd1c7', '#fffbe8', '#0f766e'], ['#ffd166', '#fff8e1', '#ef7d57'], ['#b9a5f0', '#fdf7ff', '#6b4fc0'], ['#8fc9f5', '#f4fbff', '#2f6fb3'], ['#b7dc7a', '#fdffe9', '#4f8a2e']][i];
+  const flower = (x, y) => [0, 72, 144, 216, 288].map(r => `<circle cx="${x + 3.1 * Math.cos(r / 57.3)}" cy="${y + 3.1 * Math.sin(r / 57.3)}" r="2.3" fill="${b}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="1.8" fill="${c}"/>`;
+  const art = [
+    `<path d="M-18 -4l6 -6 6 6 6 -6 6 6 6 -6 6 6v9l-6 -6 -6 6 -6 -6 -6 6 -6 -6 -6 6z" fill="${b}"/><path d="M-18 12h36" stroke="${c}" stroke-width="3"/>`,
+    [[-8, -8], [2, -13], [9, -4], [-2, -1], [-11, 4], [5, 7], [-4, 12], [12, 8]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.7" fill="${b}"/>`).join(''),
+    `<path d="M-18 -9h36M-18 11h36" stroke="${b}" stroke-width="4"/><path d="M-18 1h36" stroke="${c}" stroke-width="6"/><path d="M-15 1h30" stroke="${b}" stroke-width="2" stroke-dasharray="2 4"/>`,
+    flower(-6, -7) + flower(6, 0) + flower(-5, 9) + flower(8, 13) + flower(7, -14),
+    `<path d="M-18 -6q4.5 -6 9 0t9 0 9 0 9 0M-18 10q4.5 -6 9 0t9 0 9 0 9 0" fill="none" stroke="${b}" stroke-width="3.4"/><path d="M-18 2q4.5 -6 9 0t9 0 9 0 9 0" fill="none" stroke="${c}" stroke-width="3"/>`,
+    `<path d="M-18 -10L12 20M-18 2L4 22M-10 -20L18 8M-18 10L12 -20M-10 20L18 -8M4 20L18 6" stroke="${b}" stroke-width="2.6"/><circle r="3.5" cy="1" fill="${c}"/>`][i];
+  const shape = 'M0 -20C9 -20 15 -5 15 5C15 14 8 20 0 20C-8 20 -15 14 -15 5C-15 -5 -9 -20 0 -20Z';
+  return `<clipPath id="eg-c${uid}"><path d="${shape}"/></clipPath><g clip-path="url(#eg-c${uid})"><rect x="-18" y="-22" width="36" height="44" fill="${a}"/>${art}<path d="M16 -20V22H-14C10 22 14 2 6 -20Z" fill="#40205a" opacity=".13"/></g><ellipse cx="-6" cy="-9" rx="2.6" ry="5" transform="rotate(20 -6 -9)" fill="#fff" opacity=".65"/>`;
+};
+EGGS.easter = {
+  label: 'A spring meadow with a basket. One egg is hidden in the grass, and five are hidden around your deck list.',
+  play(s) {
+    const { w, h } = s, bits = eggBits(s), rand = eggSeed(415), cx = w / 2, by = h - 62, found = s.mem.found = s.mem.found || [], gx = w > 520 ? w * .17 : 44, gy = h - 58;
+    const flower = (x, y, k, c) => `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${k.toFixed(2)})"><path d="M0 0q2 9 0 18" stroke="#3f8f45" stroke-width="2" fill="none"/>${[0, 72, 144, 216, 288].map(r => `<ellipse cx="0" cy="-5" rx="3.3" ry="4.8" transform="rotate(${r} 0 0)" fill="${c}"/>`).join('')}<circle r="2.8" fill="#ffd166"/></g>`;
+    const tuft = (x, y, k, c) => `<path transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${k.toFixed(2)})" d="M-14 6Q-14 -8 -20 -16Q-8 -10 -7 2Q-7 -14 -10 -25Q1 -14 1 1Q3 -12 9 -20Q9 -8 7 2Q12 -6 19 -9Q13 0 13 6Z" fill="${c}"/>`;
+    const deco = (n, y0, y1, k0, k1) => Array.from({ length: n }, () => { const x = rand() * w, f = rand(), y = y0 + f * (y1 - y0), k = k0 + f * (k1 - k0); return rand() < .45 ? tuft(x, y, k, '#4fa552') : flower(x, y, k, ['#fff', '#ffb3c7', '#ffe08a', '#c9b6ff'][Math.floor(rand() * 4)]); }).join('');
+    const cloud = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path class="egg-drift" style="animation-delay:-${x % 31}s" d="M-70 16C-88 16 -88 -6 -69 -8C-67 -29 -39 -34 -28 -19C-18 -39 17 -39 23 -16C41 -27 62 -14 58 2C75 2 75 16 61 16Z" fill="#fff" opacity=".85"/></g>`;
+    const slots = [[-40, 0], [-13, -4], [14, -4], [41, 0], [-27, -19], [27, -19]];
+    s.back(`<defs>${eggLG('e1', '0 #8fd3ee', '.6 #d8f1ee', '1 #fff3d6')}${eggRG('e2', '0 #fffbe6', '.3 #fff0b8 .8', '1 #fff0b8 0')}${eggLG('e3', '0 #a9d98a', '1 #6cb765')}${eggLG('e4', '0 #86c96f', '1 #4b9d50')}${eggLG('e5', '0 #6dbb5c', '1 #37873f')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-e1)"/><circle cx="${w * .82}" cy="${h * .2}" r="120" fill="url(#eg-e2)"/><circle cx="${w * .82}" cy="${h * .2}" r="25" fill="#fff6cf"/>
+      ${cloud(w * .2, h * .2, .9)}${cloud(w * .58, h * .13, .65)}${w > 520 ? cloud(w * .94, h * .36, .8) : ''}
+      <path d="${eggHill(s, h * .56, 26, 2.3, .4)}" fill="url(#eg-e3)"/><path d="${eggHill(s, h * .66, 20, 1.7, 2.2)}" fill="url(#eg-e4)"/>${deco(w / 34, h * .67, h * .75, .45, .7)}
+      <g transform="translate(${cx} ${by})"><g id="egg-bunny" transform="translate(0 150)"><ellipse cx="-13" cy="-116" rx="8.5" ry="30" transform="rotate(-9 -13 -90)" fill="#f7efe8"/><ellipse cx="-13" cy="-114" rx="4" ry="22" transform="rotate(-9 -13 -90)" fill="#f7b6bd"/><ellipse cx="14" cy="-116" rx="8.5" ry="30" transform="rotate(12 14 -90)" fill="#f7efe8"/><ellipse cx="14" cy="-114" rx="4" ry="22" transform="rotate(12 14 -90)" fill="#f7b6bd"/><ellipse cy="-34" rx="34" ry="40" fill="#f3e8df"/><circle cy="-72" r="27" fill="#fbf5f0"/><circle cx="-10" cy="-76" r="3.4" fill="#3a2a2a"/><circle cx="10" cy="-76" r="3.4" fill="#3a2a2a"/><circle cx="-9" cy="-77.3" r="1.1" fill="#fff"/><circle cx="11" cy="-77.3" r="1.1" fill="#fff"/><path d="M-3.5 -68h7l-3.5 4z" fill="#ef8a97"/><path d="M0 -64q-5 6 -9 1M0 -64q5 6 9 1" fill="none" stroke="#8a6a66" stroke-width="1.6" stroke-linecap="round"/><circle cx="-18" cy="-66" r="4.5" fill="#f9c9cb" opacity=".8"/><circle cx="18" cy="-66" r="4.5" fill="#f9c9cb" opacity=".8"/></g></g>
+      <path d="${eggHill(s, h * .82, 9, 1.4, .6)}" fill="url(#eg-e5)"/>
+      <g transform="translate(${cx} ${by})"><ellipse cy="42" rx="86" ry="11" fill="#1e5a2c" opacity=".35"/><path d="M-62 -6C-58 -92 58 -92 62 -6" fill="none" stroke="#a86a34" stroke-width="9"/><path d="M-62 -6C-58 -92 58 -92 62 -6" fill="none" stroke="#d79a55" stroke-width="5" stroke-dasharray="9 5"/><ellipse cy="0" rx="72" ry="15" fill="#7b4a22"/><g id="egg-slots"></g>
+        <path d="M-74 0C-72 24 -62 40 -52 42H52C62 40 72 24 74 0C46 13 -46 13 -74 0Z" fill="#c98a48"/>${[0, 1, 2].map(r => `<path d="M${-72 + r * 5} ${8 + r * 11}Q0 ${23 + r * 10} ${72 - r * 5} ${8 + r * 11}" fill="none" stroke="#a5682f" stroke-width="3.5" stroke-dasharray="11 6" stroke-dashoffset="${r * 8}"/>`).join('')}<path d="M-74 0C-46 13 46 13 74 0" fill="none" stroke="#e3ad69" stroke-width="6" stroke-linecap="round"/>
+        <g transform="translate(-50 -34) rotate(-24)"><path d="M0 0C-20 -14 -22 10 0 0C20 -14 22 10 0 0Z" fill="#ff8fab"/><path d="M-2 2L-10 18M2 2L9 18" stroke="#ff8fab" stroke-width="5" stroke-linecap="round"/><circle r="4" fill="#e2557b"/></g></g>
+      ${deco(w / 26, h * .85, h * .98, .75, 1.15)}<g data-hidden="1" transform="translate(${gx} ${gy})"></g>`);
+    const slotG = s.q('#egg-slots'), order = [4, 5, 0, 1, 2, 3];
+    const put = (n, i) => { const [x, y] = slots[order[n]]; return s.add(`<g transform="translate(${x} ${y}) rotate(${x * .28}) scale(1.05)">${eggEaster(i, 's' + i)}</g>`, slotG); };
+    // Eggs already found stay in the basket when the window is resized
+    found.forEach((i, n) => put(n, i));
+    const bunny = () => s.tween(900, k => s.q('#egg-bunny').setAttribute('transform', `translate(0 ${150 - eggBack(k) * 172})`));
+    const hint = () => found.length === 6 ? 'You found every egg. Happy Easter!' : found.length ? `${found.length} of 6 eggs found. ${found.length === 5 ? 'One more is hiding.' : 'The rest are around your deck list.'}` : 'Six eggs are hidden: one in this meadow, and five around your deck list.';
+    function got(i, from) {                      // the egg flies into the basket
+      if (found.includes(i)) return;
+      const n = found.push(i) - 1, [x, y] = slots[order[n]], to = s.box.getBoundingClientRect(), f = document.createElement('div');
+      s.say(hint());
+      f.innerHTML = `<svg viewBox="-18 -22 36 44" width="36" height="44">${eggEaster(i, 'f' + i)}</svg>`;
+      f.style.cssText = 'position:fixed;left:0;top:0;z-index:80;pointer-events:none';
+      document.body.appendChild(f);
+      const p0 = `translate(${from.left + from.width / 2 - 18}px, ${from.top + from.height / 2 - 22}px)`, p2 = `translate(${to.left + cx + x - 18}px, ${to.top + by + y - 22}px)`;
+      const mid = `translate(${(from.left + to.left + cx + x) / 2 - 18}px, ${Math.min(from.top, to.top + by) - 90}px) scale(1.5) rotate(200deg)`;
+      f.animate([{ transform: p0 + ' scale(1) rotate(0deg)', easing: 'ease-out' }, { transform: mid, easing: 'ease-in' }, { transform: p2 + ' scale(1.05) rotate(360deg)' }], { duration: s.calm ? 1 : 900 }).onfinish = () => {
+        f.remove(); if (!egg || egg.stage !== s) return;
+        put(n, i); bits.burst(cx + x, by + y - 10, 14, 130, () => ({ color: '#ffe9a0', size: eggRnd(.5, 1.2), life: .8, g: 40, drag: 2 }));
+        if (n === 5) { bunny(); if (!s.calm) cardConfetti(); s.box.scrollIntoView({ block: 'center', behavior: s.calm ? 'auto' : 'smooth' }); }
+      };
+    }
+    if (!found.includes(0)) {
+      const g = s.q('[data-hidden]');
+      g.innerHTML = `<rect x="-26" y="-30" width="52" height="56" fill="transparent"/><g class="egg-nudge">${eggEaster(0, 'm')}</g>${tuft(-9, 16, 1.3, '#3f9147')}${tuft(12, 18, 1.2, '#4ea650')}`;
+    } else s.q('[data-hidden]').innerHTML = tuft(0, 16, 1.3, '#3f9147');
+    const grab = () => { if (found.includes(0)) return; const g = s.q('[data-hidden] .egg-nudge'); const r = g.getBoundingClientRect(); g.remove(); got(0, r); };
+    s.tap = (p, el) => { if (el.closest('[data-hidden]')) grab(); else if (found.length === 6) bits.burst(p.x, p.y, 12, 120, () => ({ color: eggPick(['#ffb3c7', '#ffe08a', '#c9b6ff']), size: 1, life: .8, g: 30 })); };
+    s.items = () => found.includes(0) ? [] : [{ x: gx, y: gy, label: 'Painted egg in the grass', go: grab }];
+    [1, 2, 3, 4, 5].filter(i => !found.includes(i)).forEach(i => addPeek({ spot: i - 1, w: 34, h: 42, show: 25, label: 'Hidden Easter egg', svg: `<svg viewBox="-17 -21 34 42" class="egg-nudge" style="animation-delay:-${i * .9}s">${eggEaster(i, 'p' + i)}</svg>`, tap: p => { const r = p.el.getBoundingClientRect(); dropPeek(p); got(i, r); } }));
+    s.frame = dt => bits.draw(dt);
+    if (found.length === 6) bunny();
+    s.say(hint());
+  }
+};
+
+/* Canada Day: red and white fireworks over a lake, with maple leaves drifting past. */
+EGGS.canada = {
+  label: 'Canada Day fireworks over a lake. Press Enter to launch one.',
+  play(s) {
+    const { w, h, ctx } = s, base = Math.round(h * .8), rand = eggSeed(1867), r = (a, b) => a + rand() * (b - a), red = '#ff4b4b', white = '#fff4ee';
+    const path = new Path2D(); path.addPath(new Path2D(EGG_LEAF), new DOMMatrix().scale(1 / 2050));
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path'); probe.setAttribute('d', EGG_LEAF);
+    const len = probe.getTotalLength(), shape = Array.from({ length: 110 }, (_, i) => { const p = probe.getPointAtLength(i / 110 * len); return [p.x / 2050, p.y / 2050]; });
+    const pine = (x, y, k) => { let d = ''; for (let i = 0; i < 5; i++) { const t = -78 + i * 15, b = 7 + i * 5; d += `M0 ${t}L${b} ${t + 25}Q0 ${t + 18} ${-b} ${t + 25}Z`; } return `<path transform="translate(${x.toFixed(0)} ${y}) scale(${k.toFixed(2)})" d="${d}M-2.5 -4h5v8h-5z"/>`; };
+    let pines = '';
+    for (let x = -4; x < w * .27; x += r(9, 17)) pines += pine(x, base + 2, r(.6, 1.15) * (1.15 - x / w * 1.9));
+    for (let x = w + 4; x > w * .86; x -= r(9, 17)) pines += pine(x, base + 2, r(.6, 1.1) * (1.1 - (w - x) / w * 2));
+    const px = Math.round(w * (w > 520 ? .73 : .6)), fx = w > 520 ? .38 : .5, k = w > 520 ? 1 : .72;
+    // Parliament Hill in silhouette: the long block, its pavilions and the Peace Tower with a flag
+    const hill = `<g transform="translate(${px} ${base}) scale(${k})"><path d="M-190 4Q-150 -26 -112 -28H112Q152 -26 190 4Z" fill="#241a33"/><g fill="#1a1229"><path d="M-104 -28V-58L-96 -72H-20V-28ZM104 -28V-58L96 -72H20V-28ZM-108 -28V-74L-96 -98L-84 -74V-28ZM108 -28V-74L96 -98L84 -74V-28ZM-62 -70L-54 -88L-46 -70ZM62 -70L54 -88L46 -70Z"/><path d="M-13 -28V-138L-15 -140V-146H-12L-8 -166L0 -186L8 -166L12 -146H15V-140L13 -138V-28Z"/><rect x="-.8" y="-212" width="1.6" height="28"/></g>
+      <g fill="#ffcf8a">${[-92, -80, -68, -56, -44, -32, 28, 40, 52, 64, 76, 88].map(x => `<path d="M${x} -36v-9q2 -4 4 0v9zM${x} -52v-6q2 -3 4 0v6z" opacity="${r(.55, .95).toFixed(2)}"/>`).join('')}<path d="M-6 -32v-14q6 -10 12 0v14zM-7 -104v-16q2 -4 4 0v16zM3 -104v-16q2 -4 4 0v16z" opacity=".85"/><circle cy="-132" r="5.5" fill="#fff0cf"/></g><path d="M0 -135v3.5l2.5 1.5" fill="none" stroke="#1a1229" stroke-width="1"/>
+      <g transform="translate(1 -211)"><path d="M0 0Q8 -3 14 0T26 0V13Q20 16 13 13T0 13Z" fill="#e2383f"/><path d="M7.5 -1.3Q11 -1.6 14 0T19 .8V13.9Q16 14.6 13 13T7.5 12Z" fill="#fff"/><path transform="translate(13 6.7) scale(.0021)" d="${EGG_LEAF}" fill="#e2383f"/></g></g>`;
+    s.back(`<defs>${eggLG('c1', '0 #131a3a', '.4 #45305f', '.72 #b34a5c', '1 #f7a072')}${eggLG('c2', '0 #c05f63', '.3 #5a3560', '1 #171a38')}${eggRG('c3', '0 #ffd9a0 .8', '1 #ffb37a 0')}</defs>
+      <rect width="${w}" height="${base}" fill="url(#eg-c1)"/>${eggStars(s, w / 12, base * .5, 5)}<ellipse cx="${w * .3}" cy="${base}" rx="${w * .42}" ry="110" fill="url(#eg-c3)"/>
+      <path d="M0 ${base}V${base - 46}L${w * .1} ${base - 78}L${w * .2} ${base - 42}L${w * .31} ${base - 92}L${w * .42} ${base - 40}L${w * .52} ${base - 66}L${w * .66} ${base - 30}L${w * .8} ${base - 72}L${w} ${base - 34}V${base}Z" fill="#7b3f66" opacity=".75"/>
+      <rect y="${base}" width="${w}" height="${h - base}" fill="url(#eg-c2)"/>${hill}<g fill="#120f24">${pines}</g><rect y="${base - 1}" width="${w}" height="3" fill="#120f24"/>`);
+    s.front(`<g transform="translate(${w * .2} ${h - 30})"><path d="M-40 -9Q-34 4 -22 4H22Q34 4 40 -9Q34 -3 24 -3H-24Q-34 -3 -40 -9Z" fill="#d23b3b"/><path d="M-32 -3Q0 1 32 -3" stroke="#ffb199" stroke-width="1.2" fill="none"/><g fill="#120f24"><circle cx="-11" cy="-19" r="4.5"/><path d="M-17 -3Q-17 -14 -11 -14T-5 -3Z"/><circle cx="12" cy="-17" r="4"/><path d="M7 -3Q7 -12.5 12 -12.5T17 -3Z"/></g><path d="M-6 -13L-26 7" stroke="#d9a066" stroke-width="2" stroke-linecap="round"/></g>`);
+    const fw = fireworks(s, { base, shape, pairs: [[red, white], [white, red], ['#ff8a6b', white], [red, '#ffcf6b']], kinds: ['peony', 'peony', 'willow', 'ring', 'crackle', 'palm', 'shape', 'shape'] });
+    const sprites = [['#ff6a5c', '#c81e2c'], ['#ff9b62', '#d8432c'], ['#fff6f0', '#f0c9c0']].map(([a, b]) => eggSprite(48, s.dpr, q => { const g = q.createLinearGradient(-16, -16, 16, 18); g.addColorStop(0, a); g.addColorStop(1, b); q.fillStyle = g; q.scale(19, 19); q.fill(path); q.strokeStyle = 'rgb(90 10 20 / .28)'; q.lineWidth = .05; q.beginPath(); q.moveTo(0, .95); q.lineTo(0, -.7); q.moveTo(0, .35); q.lineTo(-.6, -.12); q.moveTo(0, .35); q.lineTo(.6, -.12); q.stroke(); }));
+    const leaves = Array.from({ length: Math.round(8 + w / 90) }, (_, i) => ({ x: eggRnd(0, w), y: eggRnd(-h * .2, h), z: eggRnd(.4, 1.05), ph: eggRnd(0, 6), sp: sprites[i % 3], rot: eggRnd(0, 6) }));
+    const hint = 'Tap the sky to launch red and white fireworks.';
+    let taps = 0;
+    s.tap = p => {
+      if (p.y > base) p.y = h * .4;
+      fw.launch(p.x, p.y);
+      if (s.mem.done) return;
+      const left = 8 - ++taps;
+      if (left > 0) return s.say(taps < 3 ? 'Lovely. A few more for the grand finale.' : `${left} more until the grand finale.`);
+      s.mem.done = true; s.say('Here comes the finale…');
+      s.after(1000, () => fw.launch(w * fx, h * .37, '', (x, y) => {
+        fw.write('', x, y, Math.min(w * .7, h * .62), path, [red, red, red, '#ff7a5c', '#ffd9cf']); s.say('Happy Canada Day!');
+        if (!s.calm) [3300, 3650, 4000, 4350, 4700].forEach((ms, i) => s.after(ms, () => fw.launch(w * (.14 + .18 * i), h * eggRnd(.2, .36), i % 2 ? 'shape' : 'willow')));
+        s.after(7600, () => s.say(hint));
+      }));
+    };
+    s.key = () => s.tap({ x: w * eggRnd(.14, .86), y: h * eggRnd(.16, .42) });
+    s.frame = (dt, t) => {
+      fw.draw(dt, t);
+      leaves.forEach(l => {
+        if (!s.calm) { l.y += (16 + 26 * l.z) * dt; l.x += (12 + Math.sin(t * .8 + l.ph) * 26) * l.z * dt; l.rot += Math.sin(t * .7 + l.ph) * dt; }
+        if (l.y > h + 24) { l.y = -24; l.x = eggRnd(-40, w); }
+        if (l.x > w + 24) l.x = -24;
+        eggStamp(ctx, l.sp, l.x, l.y, { rot: l.rot, sx: l.z * .7 * (s.calm ? .8 : Math.cos(t * 1.3 + l.ph)), sy: l.z * .7, a: .45 + l.z * .5 });
+      });
+    };
+    s.say(hint);
+    [[.26, .3, 'peony'], [.8, .24, 'shape'], [.46, .2, 'willow']].forEach(([x, y, kind], i) => s.after(450 + i * 420, () => fw.launch(w * x, h * y, kind)));
+  }
+};
+
+
+/* Thanksgiving: a heap of autumn leaves. Swipe it away to find who is underneath. */
+EGGS.thanksgiving = {
+  label: 'A big pile of autumn leaves with something underneath. Press Enter to blow some leaves away.',
+  swipe: true,
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(1012), cx = w / 2, ground = h - 58, k = w > 520 ? 1.12 : .92;
+    const tree = (x, y, z, c, d) => `<g transform="translate(${x} ${y}) scale(${z})"><path d="M-6 2L-3 -64L-22 -92M-2 -50L20 -88M-3 -64L2 -100M6 2L3 -60" stroke="#5b3423" stroke-width="7" stroke-linecap="round" fill="none"/><g fill="${c}"><circle cx="-30" cy="-98" r="32"/><circle cx="28" cy="-96" r="34"/><circle cx="0" cy="-130" r="40"/><circle cx="0" cy="-88" r="28"/></g><g fill="${d}" opacity=".75"><circle cx="-38" cy="-108" r="15"/><circle cx="-10" cy="-144" r="20"/><circle cx="22" cy="-110" r="17"/></g></g>`;
+    const feather = (r, c1, c2, len) => `<g transform="rotate(${r})"><path d="M0 0C-17 ${-len * .5} -17 ${-len} 0 ${-len - 8}C17 ${-len} 17 ${-len * .5} 0 0Z" fill="${c1}"/><path d="M0 -20C-9 ${-len * .6} -9 ${-len + 6} 0 ${-len}C9 ${-len + 6} 9 ${-len * .6} 0 -20Z" fill="${c2}"/><path d="M0 -10V${-len + 8}" stroke="#4d2414" stroke-width="1.6" opacity=".5"/></g>`;
+    const fan = (list, len) => list.map((r, i) => feather(r, ['#a8391f', '#d9772b', '#7a2c1a'][i % 3], ['#e8a13a', '#f6d27a', '#d9772b'][i % 3], len)).join('');
+    s.back(`<defs>${eggLG('t1', '0 #f9c784', '.55 #fde3b3', '1 #fff3da')}${eggLG('t2', '0 #d8953f', '1 #a45a24')}${eggLG('t3', '0 #e9b65a', '1 #c57c30')}${eggRG('t4', '0 #b8733c', '.7 #8d4d25', '1 #6f3819')}${eggRG('t5', '0 #fffbe9 .9', '1 #fff0c4 0')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-t1)"/><circle cx="${w * .74}" cy="${h * .24}" r="130" fill="url(#eg-t5)"/>
+      <path d="${eggHill(s, h * .55, 22, 1.9, .8)}" fill="#e7b56b"/><path d="${eggHill(s, h * .63, 14, 2.6, 2)}" fill="url(#eg-t3)"/>
+      ${tree(w * .1, h * .72, .9, '#d8622b', '#f08c3e')}${w > 520 ? tree(w * .25, h * .68, .62, '#e39a2f', '#f7c158') + tree(w * .8, h * .69, .7, '#c94a2a', '#e8743d') : ''}${tree(w * .93, h * .74, 1, '#e3902c', '#f8b94e')}
+      <path d="${eggHill(s, h * .76, 7, 1.2, .5)}" fill="url(#eg-t2)"/>
+      <g transform="translate(${cx} ${ground}) scale(${k})"><ellipse cy="4" rx="92" ry="11" fill="#5b2d12" opacity=".35"/><g id="egg-turkey" class="egg-fb" style="transform-origin:50% 100%">
+        <g id="egg-fan" transform="translate(0 -62) scale(.55)">${fan([-88, -66, -44, -22, 0, 22, 44, 66, 88], 118)}${fan([-76, -51, -26, 0, 26, 51, 76], 84)}</g>
+        <path d="M-15 -12L-18 4M-18 4l-9 3M-18 4l-2 6M-18 4l8 4M15 -12L18 4M18 4l9 3M18 4l2 6M18 4l-8 4" stroke="#e08a2c" stroke-width="4" stroke-linecap="round" fill="none"/>
+        <ellipse cy="-52" rx="49" ry="45" fill="url(#eg-t4)"/><path d="M-30 -44q5 9 10 0q5 9 10 0q5 9 10 0q5 9 10 0q5 9 10 0q5 9 10 0M-25 -31q5 9 10 0q5 9 10 0q5 9 10 0q5 9 10 0q5 9 10 0M-15 -18q5 9 10 0q5 9 10 0q5 9 10 0" fill="none" stroke="#5c2c12" stroke-width="2" stroke-linecap="round" opacity=".4"/>
+        <path d="M-47 -62C-66 -46 -60 -22 -38 -20C-44 -34 -38 -50 -47 -62Z" fill="#6f3819"/><path d="M47 -62C66 -46 60 -22 38 -20C44 -34 38 -50 47 -62Z" fill="#6f3819"/>
+        <path d="M-15 -72C-15 -92 -17 -100 -17 -112A17 17 0 0 1 17 -112C17 -100 15 -92 15 -72Q0 -62 -15 -72Z" fill="#c98a55"/><circle cx="-7" cy="-114" r="5.5" fill="#fff"/><circle cx="7" cy="-114" r="5.5" fill="#fff"/><circle cx="-6" cy="-113.5" r="2.8" fill="#2b1710"/><circle cx="8" cy="-113.5" r="2.8" fill="#2b1710"/><circle cx="-5" cy="-114.8" r=".9" fill="#fff"/><circle cx="9" cy="-114.8" r=".9" fill="#fff"/>
+        <path d="M-7 -105H7L0 -94Z" fill="#f4a630"/><path d="M3 -101C10 -98 9 -84 4 -82C0 -84 1 -94 3 -101Z" fill="#d43c34"/><circle cx="-13" cy="-104" r="3.5" fill="#e58a62" opacity=".8"/><circle cx="14" cy="-104" r="3.5" fill="#e58a62" opacity=".8"/>
+        <g transform="translate(0 -130)"><path d="M-19 1H19" stroke="#3a231b" stroke-width="5" stroke-linecap="round"/><path d="M-12 0V-19Q0 -23 12 -19V0Z" fill="#3a231b"/><path d="M-12 -4H12" stroke="#d9a441" stroke-width="4"/><path d="M12 -5C20 -14 18 -22 14 -28C10 -20 9 -12 12 -5Z" fill="#d8622b"/></g></g></g>`);
+    // Leaves: three shapes in autumn colours, each drawn once
+    const maple = new Path2D(), oak = new Path2D('M0 1C-.2 .8 -.62 .82 -.58 .5C-.5 .34 -.78 .3 -.7 .02C-.62 -.14 -.7 -.3 -.5 -.44C-.36 -.5 -.42 -.8 0 -1C.42 -.8 .36 -.5 .5 -.44C.7 -.3 .62 -.14 .7 .02C.78 .3 .5 .34 .58 .5C.62 .82 .2 .8 0 1Z'), elm = new Path2D('M0 1C-.75 .55 -.7 -.35 0 -1.05C.7 -.35 .75 .55 0 1Z');
+    maple.addPath(new Path2D(EGG_LEAF), new DOMMatrix().scale(1 / 2050));
+    const sprites = [];
+    [['#f2a33a', '#d9701f'], ['#e4572e', '#b1301c'], ['#f6c24c', '#e0922a'], ['#b5432a', '#7e2517'], ['#cf8a3c', '#94551f']].forEach(([a, b], ci) => [maple, oak, elm, maple].forEach((shape, si) => sprites.push(eggSprite(64, s.dpr, q => {
+      q.scale(23, 23); q.shadowColor = 'rgb(70 25 5 / .38)'; q.shadowBlur = 4 * s.dpr; q.shadowOffsetY = 2 * s.dpr;
+      const g = q.createLinearGradient(-.7, -.8, .6, .9); g.addColorStop(0, a); g.addColorStop(1, b); q.fillStyle = g; q.fill(shape); q.shadowColor = 'transparent';
+      q.strokeStyle = 'rgb(75 25 5 / .32)'; q.lineWidth = .055; q.lineCap = 'round'; q.beginPath(); q.moveTo(0, 1.25); q.lineTo(0, -.72);
+      [[.45, .1], [.05, -.35], [-.3, -.6]].forEach(([y0, y1]) => { q.moveTo(0, y0); q.lineTo(-.42, y1); q.moveTo(0, y0); q.lineTo(.42, y1); }); q.stroke();
+    }))));
+    const rx = Math.min(w * .47, 205) , ry = 262 * k * .92, R = [-1, 1], N = 430;
+    const covers = l => ((l.x - cx) / (76 * k)) ** 2 + ((l.y - (ground - 78 * k)) / (74 * k)) ** 2 < 1;
+    let leaves = [], open = !!s.mem.open, last = null, sweeps = 0;
+    for (let i = 0; i < N; i++) {              // a mound: wide at the ground, rounded on top
+      const v = 1 - rand() ** .72, half = rx * Math.sqrt(1 - v * v) * .98, u = (rand() * 2 - 1);
+      leaves.push({ x: cx + u * half, y: ground + 14 - v * ry, z: .68 + rand() * .42, rot: rand() * 6.3, sp: sprites[Math.floor(rand() * sprites.length)], vx: 0, vy: 0, spin: 0, fly: false, floor: 0 });
+    }
+    for (let i = 0; i < w / 16; i++) leaves.push({ x: rand() * w, y: ground + 4 + rand() * 48, z: .5 + rand() * .35, rot: rand() * 6.3, sp: sprites[Math.floor(rand() * sprites.length)], vx: 0, vy: 0, spin: 0, fly: false, floor: 0 });
+    leaves.sort((a, b) => a.y + a.z * 30 - b.y - b.z * 30);
+    const total = leaves.filter(covers).length;
+    const fling = (l, vx, vy) => { l.fly = true; l.vx = vx; l.vy = vy; l.spin = eggRnd(-6, 6); const away = Math.abs(l.x + vx * .5 - cx) < 95 * k; l.floor = ground + eggRnd(away ? 30 : 2, 50); };
+    const sweep = (p, dx, dy) => {
+      const v = Math.min(620, Math.hypot(dx, dy) * 26 + 90), a = Math.atan2(dy, dx);
+      leaves.forEach(l => { const d = Math.hypot(l.x - p.x, l.y - p.y); if (d < 48 && l.y < ground + 30) { const f = v * (1 - d / 90) * eggRnd(.7, 1.2); fling(l, Math.cos(a) * f + (l.x - p.x) * 2.5, Math.sin(a) * f * .6 - eggRnd(60, 190)); } });
+      check();
+    };
+    const hop = () => s.q('#egg-turkey').animate([{ transform: 'none' }, { transform: 'scale(1.06,.92)', offset: .15 }, { transform: 'translateY(-26px) scale(.97,1.05)', offset: .45 }, { transform: 'scale(1.05,.94)', offset: .8 }, { transform: 'none' }], { duration: s.calm ? 1 : 620, easing: 'ease-out' });
+    const gobble = ['Gobble gobble! Thanks for studying.', 'Thankful for every card you’ve learned.', 'Somebody’s glad you came by.', 'Extra pie for you today.'];
+    function show(quiet) {
+      open = s.mem.open = true;
+      leaves.forEach(l => { if (l.y < ground - 6 || covers(l)) fling(l, (l.x < cx ? -1 : 1) * eggRnd(170, 430), -eggRnd(90, 330)); });
+      s.tween(900, t => s.q('#egg-fan').setAttribute('transform', `translate(0 -62) scale(${.55 + .45 * eggBack(t)})`));
+      if (quiet) return;
+      hop(); s.say(gobble[0]);
+      for (let i = 0; i < (s.calm ? 8 : 36); i++) bits.add({ x: cx + eggRnd(-60, 60), y: ground - 60, vx: eggRnd(-330, 330), vy: eggRnd(-560, -240), sprite: eggPick(sprites), flat: true, size: eggRnd(.4, .8), life: eggRnd(2, 3.2), g: 230, drag: .9, spin: eggRnd(-3, 3) });
+    }
+    function check() { if (open) return; const left = leaves.filter(l => covers(l) && !l.fly).length / total; if (left < .24) show(); else if (left < .75) s.say('Something under there just moved…'); }
+    s.down = p => { last = p; sweeps++; if (open && Math.abs(p.x - cx) < 80 * k && p.y > ground - 190 * k && p.y < ground) { hop(); s.say(gobble[sweeps % gobble.length]); } else sweep(p, eggPick(R) * 3, -2); };
+    s.move = p => { if (!last) return; const dx = p.x - last.x, dy = p.y - last.y, n = Math.ceil(Math.hypot(dx, dy) / 26); if (Math.hypot(dx, dy) < 5) return; for (let i = 1; i <= n; i++) sweep({ x: last.x + dx * i / n, y: last.y + dy * i / n }, dx, dy); last = p; };
+    s.up = () => { last = null; };
+    s.key = () => { if (open) { hop(); s.say(eggPick(gobble)); return; } const y = ground - eggRnd(20, 170) * k, side = eggPick(R); for (let i = 0; i < 6; i++) sweep({ x: cx - side * (100 - i * 40), y }, side * 14, -3); };
+    s.frame = (dt, t) => {
+      const wind = s.calm ? 0 : Math.sin(t * .7) * .02;
+      leaves.forEach((l, i) => {
+        if (l.fly) {
+          l.vx *= Math.exp(-1.4 * dt); l.vy = l.vy * Math.exp(-1.1 * dt) + 520 * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.rot += l.spin * dt;
+          if (l.x < 8) { l.x = 8; l.vx *= -.3; } if (l.x > w - 8) { l.x = w - 8; l.vx *= -.3; }
+          if (l.y > l.floor && l.vy > 0) { l.y = l.floor; l.fly = false; }
+        }
+        eggStamp(ctx, l.sp, l.x, l.y, { rot: l.rot + (l.fly ? 0 : wind * Math.sin(i)), sx: l.z, sy: l.z });
+      });
+      bits.draw(dt);
+    };
+    if (open) show(true);
+    s.say(open ? gobble[0] : 'Something is hiding in the leaves. Swipe to brush them away.');
+  }
+};
+
+/* Halloween: carve three pumpkins, one cut at a time. A ghost peeks out from behind the decks. */
+EGGS.halloween = {
+  label: 'Three pumpkins under a full moon. Use the arrow keys to choose a pumpkin and Enter to carve it.',
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(1031), wide = w > 520, mx = w * (wide ? .72 : .7), my = h * .27;
+    const faces = [
+      ['M-34 -52L-12 -48L-24 -70Z', 'M34 -52L12 -48L24 -70Z', 'M0 -48L-7 -36H7Z', 'M-42 -30Q-22 -18 -17 -20V-12H-8V-16Q0 -14 8 -16V-12H17V-20Q22 -18 42 -30Q30 2 0 3Q-30 2 -42 -30Z'],
+      ['M-37 -54A12 14 0 1 1 -13 -54A12 14 0 1 1 -37 -54Z', 'M37 -54A12 14 0 1 1 13 -54A12 14 0 1 1 37 -54Z', 'M-6 -36A3 4 0 1 0 -1 -36A3 4 0 1 0 -6 -36M1 -36A3 4 0 1 0 6 -36A3 4 0 1 0 1 -36Z', 'M-15 -13A15 13 0 1 1 15 -13A15 14 0 1 1 -15 -13Z'],
+      ['M-38 -50Q-26 -70 -11 -50Q-25 -58 -38 -50Z', 'M38 -50Q26 -70 11 -50Q25 -58 38 -50Z', 'M0 -46C-9 -42 -7 -34 0 -36C7 -34 9 -42 0 -46Z', 'M-40 -26Q0 -8 40 -26Q34 4 0 4Q-34 4 -40 -26M-12 -16V-7H-2V-14ZM8 -15V-8H16V-17Z']];
+    const spots = wide ? [[w * .19, h - 40, 1.08], [w * .46, h - 26, 1.35], [w * .78, h - 44, 1.02]] : [[w * .19, h - 62, .68], [w * .53, h - 30, 1.02], [w * .84, h - 78, .6]];
+    const done = s.mem.cuts = s.mem.cuts || [0, 0, 0], total = () => done.filter(n => n === 4).length;
+    const pumpkin = ([x, y, k], i) => `<g data-i="${i}" transform="translate(${x} ${y}) scale(${k})"><ellipse cy="10" rx="86" ry="12" fill="#07040f" opacity=".5"/><ellipse id="egg-pool${i}" cy="12" rx="120" ry="22" fill="url(#eg-h6)" opacity="0"/><g class="egg-fb" id="egg-pk${i}" style="transform-origin:50% 100%">
+        <path d="M-5 -94C-6 -108 -16 -110 -18 -120L-4 -122C0 -112 8 -106 9 -94Z" fill="#5d7a34"/><path d="M-4 -96C-5 -108 -12 -112 -14 -119L-9 -120C-5 -112 1 -106 2 -96Z" fill="#8aa84a"/><path d="M8 -100C30 -118 44 -108 38 -98S22 -98 30 -110" fill="none" stroke="#6f8f3c" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="-48" cy="-42" rx="36" ry="48" fill="#c9500f"/><ellipse cx="48" cy="-42" rx="36" ry="48" fill="#b8450d"/><ellipse cx="-26" cy="-43" rx="38" ry="53" fill="url(#eg-h3)"/><ellipse cx="26" cy="-43" rx="38" ry="53" fill="url(#eg-h3)"/><ellipse cy="-43" rx="33" ry="55" fill="url(#eg-h4)"/>
+        <path d="M-12 -88Q-22 -44 -12 2M12 -88Q22 -44 12 2M-40 -80Q-62 -42 -42 0M40 -80Q62 -42 42 0" fill="none" stroke="#a53d0a" stroke-width="2" opacity=".55"/><path d="M-32 -78Q-44 -62 -44 -46" fill="none" stroke="#ffd09a" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+        <ellipse id="egg-glow${i}" cy="-36" rx="70" ry="52" fill="url(#eg-h6)" opacity="0"/><g id="egg-face${i}"></g></g></g>`;
+    const bareTree = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k} ${Math.abs(k)})" d="M-14 0C-6 -40 -12 -76 -4 -110C-22 -128 -44 -128 -58 -150C-42 -140 -24 -142 -8 -130C-8 -156 -24 -172 -26 -196C-14 -178 -4 -168 0 -150C6 -170 20 -178 24 -200C28 -174 12 -160 9 -134C26 -140 44 -138 60 -158C50 -130 26 -124 10 -108C6 -70 12 -36 24 0Z" fill="#0d0819"/>`;
+    s.back(`<defs>${eggLG('h1', '0 #120a2c', '.5 #35195c', '1 #8a3a6b')}${eggRG('h2', '0 #ffe9b8 .55', '.4 #ffc98a .2', '1 #ffc98a 0')}${eggLG('h3', '0 #f58a1f', '1 #c94d0c')}${eggLG('h4', '0 #ffa23a', '1 #dd5f10')}${eggLG('h5', '0 #fff6b8', '.5 #ffc93c', '1 #ff8a1f')}${eggRG('h6', '0 #ffc14a .8', '.5 #ff9a2a .3', '1 #ff8a1f 0')}${eggLG('h7', '0 #2a1645', '1 #0e0720')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-h1)"/>${eggStars(s, w / 13, h * .5, 31)}<circle cx="${mx}" cy="${my}" r="150" fill="url(#eg-h2)"/><circle cx="${mx}" cy="${my}" r="50" fill="#ffeec4"/><g fill="#f0d59a" opacity=".6"><circle cx="${mx - 17}" cy="${my - 12}" r="9"/><circle cx="${mx + 15}" cy="${my + 14}" r="12"/><circle cx="${mx + 20}" cy="${my - 20}" r="5"/><circle cx="${mx - 13}" cy="${my + 23}" r="5"/></g>
+      <g opacity=".5"><path class="egg-drift" d="M${mx - 120} ${my + 34}q30 -14 62 -6q34 -16 70 0q40 -8 66 6z" fill="#5a2f70"/></g>
+      <path d="${eggHill(s, h * .64, 26, 1.5, wide ? 1.4 : .7)}" fill="#24123f"/>
+      <g transform="translate(${wide ? w * .3 : w * .28} ${h * (wide ? .57 : .6)}) scale(${wide ? .95 : .8})"><path d="M-44 30V-22H-50L-24 -52L-12 -38V-74H-18L2 -104L22 -74H16V-30L30 -44L54 -18H48V30Z" fill="#120a22"/><path d="M-32 -12h10v14h-10zM34 -8h9v13h-9zM-3 -66q5 -8 10 0v13h-10zM-5 -26h13v17h-13z" fill="#ffc55c" class="egg-flick"/><path d="M-27 -12v14M-32 -5h10M2 -72v19M1.5 -26v17M-5 -18h13" stroke="#120a22" stroke-width="1.5"/><path d="M-6 30v-20q8 -9 15 0v20z" fill="#2c1840"/></g>
+      ${bareTree(wide ? w * .945 : w * .95, h * .78, wide ? -1.1 : -.8)}${wide ? bareTree(w * .045, h * .76, .85) : ''}
+      <path d="${eggHill(s, h * .77, 8, 1.3, 2)}" fill="url(#eg-h7)"/>
+      <g fill="#120a20" opacity=".9">${Array.from({ length: Math.ceil(w / 30) }, (_, i) => `<path transform="translate(${i * 30 + 6} ${(h * .8 + Math.sin(i * 1.7) * 3).toFixed(1)}) rotate(${(rand() * 8 - 4).toFixed(1)})" d="M-4 8V-26L0 -34L4 -26V8Z"/>`).join('')}<path d="M0 ${h * .775}H${w}V${h * .785}H0Z"/></g>
+      ${[0, 2, 1].map(i => pumpkin(spots[i], i)).join('')}`);
+    const chip = eggSprite(22, s.dpr, q => { q.fillStyle = '#ffa23a'; q.beginPath(); q.moveTo(-6, 5); q.lineTo(7, 3); q.lineTo(-1, -7); q.fill(); q.fillStyle = '#fff0c0'; q.beginPath(); q.moveTo(-6, 5); q.lineTo(7, 3); q.lineTo(6, 6); q.lineTo(-5, 8); q.fill(); });
+    const cutPath = (i, n) => `<g class="egg-fb" style="transform-origin:50% 50%"><path d="${faces[i][n]}" fill="#7c2f08" transform="translate(0 -2)" fill-rule="evenodd"/><path d="${faces[i][n]}" class="cut" fill="#2b0f0a" fill-rule="evenodd"/></g>`;
+    const light = i => { s.all(`#egg-face${i} .cut`).forEach(p => { p.setAttribute('fill', 'url(#eg-h5)'); }); s.q(`#egg-face${i}`).classList.add('egg-flick'); ['glow', 'pool'].forEach(n => { const g = s.q(`#egg-${n}${i}`); s.tween(700, k => g.setAttribute('opacity', k * (n === 'glow' ? .75 : .6))); }); };
+    done.forEach((n, i) => { for (let c = 0; c < n; c++) s.add(cutPath(i, c), s.q('#egg-face' + i)); if (n === 4) light(i); });
+    let bats = [];
+    const batFlight = n => { for (let i = 0; i < n; i++) bats.push({ x: -30 - i * eggRnd(16, 40), y: eggRnd(.12, .5) * h, v: eggRnd(120, 210), z: eggRnd(.5, 1.25), ph: eggRnd(0, 6) }); };
+    const words = ['One eye open…', 'Now it can see you.', 'A nose for trouble.', ''];
+    function carve(i) {
+      const [x, y, k] = spots[i], pk = s.q('#egg-pk' + i);
+      if (done[i] === 4) { if (!s.calm) pk.animate([{ transform: 'none' }, { transform: 'scale(1.06,.9)' }, { transform: 'translateY(-16px) rotate(-5deg)' }, { transform: 'scale(1.04,.95)' }, { transform: 'none' }], { duration: 520 }); return s.say(total() === 3 ? 'Happy Halloween! Every pumpkin is glowing.' : 'This one is finished. Try another pumpkin.'); }
+      const n = done[i]++, g = s.add(cutPath(i, n), s.q('#egg-face' + i)).firstChild;
+      if (!s.calm) { g.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.18)', opacity: 1 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' }); pk.animate([{ transform: 'none' }, { transform: 'scale(1.04,.96)' }, { transform: 'none' }], { duration: 260 }); }
+      const px = x + [-24, 24, 0, 0][n] * k, py = y + [-55, -55, -40, -14][n] * k;
+      bits.burst(px, py, n === 3 ? 16 : 9, 210, () => ({ sprite: chip, size: eggRnd(.4, .9) * k, life: eggRnd(.7, 1.2), g: 700, vy: eggRnd(-260, -60) }));
+      if (n < 3) return s.say(words[n]);
+      light(i); bits.burst(x, y - 45 * k, 22, 170, () => ({ color: '#ffb52e', size: eggRnd(.6, 1.5), life: 1.1, g: -30, drag: 1.6 }));
+      if (total() === 3) { s.say('Happy Halloween! Every pumpkin is glowing.'); batFlight(s.calm ? 0 : 22); } else { s.say(`The candle is lit. ${3 - total()} more to carve.`); batFlight(s.calm ? 0 : 5); }
+    }
+    s.tap = (p, el) => { const g = el.closest('[data-i]'); if (g) carve(+g.dataset.i); };
+    s.items = () => spots.map(([x, y, k], i) => ({ x, y: y - 45 * k, label: `Pumpkin ${i + 1}, ${done[i] === 4 ? 'glowing' : done[i] + ' of 4 cuts'}`, go: () => carve(i) }));
+    // The ghost: rises behind a card, looks around, sinks again. Tapping it makes it fly off.
+    const ghostArt = `<svg viewBox="-34 -46 68 92" style="transform:translateY(100%)"><path d="M-28 50V-10C-28 -52 28 -52 28 -10V50" fill="none" stroke="#6d4fb0" stroke-width="5"/><path d="M-28 46V-10C-28 -52 28 -52 28 -10V46C22 38 17 38 12 45C6 37 0 37 -5 45C-11 37 -18 38 -28 46Z" fill="#f7f4ff"/><path d="M12 -38C24 -30 28 -20 28 -10V46C25 42 22 40 19 40V-8C19 -22 18 -30 12 -38Z" fill="#cfc4ea"/><ellipse cx="-9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><ellipse cx="9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><circle cx="-7.6" cy="-16.5" r="1.5" fill="#fff"/><circle cx="10.4" cy="-16.5" r="1.5" fill="#fff"/><ellipse cy="-1" rx="4" ry="5" fill="#2a1645"/><circle cx="-17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/><circle cx="17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/></svg>`;
+    let boos = 0, lastSpot = -1;
+    const ghost = () => {
+      const spots = peekSpots(9).map(([, side], i) => side === 'top' ? i : -1).filter(i => i >= 0 && i !== lastSpot);
+      if (!spots.length || !egg.el.isConnected) return s.after(3000, ghost);
+      lastSpot = eggPick(spots);
+      let hit = false;
+      const p = addPeek({ spot: lastSpot, w: 48, h: 65, show: 40, label: 'A ghost', svg: ghostArt, tap: q => {
+        if (hit) return; hit = true; boos++;
+        const r = q.el.getBoundingClientRect(), f = document.createElement('div');
+        f.innerHTML = ghostArt.replace('transform:translateY(100%)', '');
+        f.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:48px;z-index:80;pointer-events:none`;
+        document.body.appendChild(f); dropPeek(q);
+        f.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(24px,-70px) scale(1.7) rotate(10deg)', opacity: .95, offset: .4 }, { transform: 'translate(-30px,-190px) scale(2.1) rotate(-12deg)', opacity: 0 }], { duration: s.calm ? 600 : 1300, easing: 'ease-out' }).onfinish = () => f.remove();
+        s.say(boos === 1 ? 'Boo! You caught the ghost.' : `Boo! You’ve caught the ghost ${boos} times.`);
+      } });
+      const art = p.el.querySelector('svg');
+      s.after(60, () => { art.style.transform = 'none'; });
+      s.after(3600, () => { if (!hit) art.style.transform = 'translateY(100%)'; });
+      s.after(4300, () => { if (!hit) dropPeek(p); });
+      s.after(eggRnd(6500, 9500), ghost);
+    };
+    s.after(2600, ghost);
+    s.frame = (dt, t) => {
+      bats = bats.filter(b => (b.x += b.v * dt) < w + 40);
+      ctx.fillStyle = '#0b0618';
+      bats.forEach(b => { const f = Math.sin(t * 15 + b.ph) * 7; ctx.save(); ctx.translate(b.x, b.y + Math.sin(t * 2.5 + b.ph) * 16); ctx.scale(b.z, b.z); ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(2, -9); ctx.lineTo(4, -4); ctx.quadraticCurveTo(12, -9 - f, 22, -4 - f); ctx.quadraticCurveTo(16, 0 - f * .4, 14, 4 - f * .3); ctx.quadraticCurveTo(8, 1, 0, 8); ctx.quadraticCurveTo(-8, 1, -14, 4 - f * .3); ctx.quadraticCurveTo(-16, 0 - f * .4, -22, -4 - f); ctx.quadraticCurveTo(-12, -9 - f, -4, -4); ctx.lineTo(-2, -9); ctx.closePath(); ctx.fill(); ctx.restore(); });
+      bits.draw(dt);
+      if (!s.calm) done.forEach((n, i) => { if (n === 4 && Math.random() < dt * 2.5) { const [x, y, k] = spots[i]; bits.add({ x: x + eggRnd(-24, 24) * k, y: y - 100 * k, vx: eggRnd(-8, 8), vy: -30, color: '#ffb52e', size: eggRnd(.3, .6), life: 1.5, g: -12, drag: .4 }); } });
+    };
+    s.say(total() === 3 ? 'Happy Halloween! Every pumpkin is glowing.' : 'Tap a pumpkin to carve it, and keep an eye on your decks.');
+  }
+};
+
+/* Christmas: falling snow that settles, a tree to light and three gifts to open. */
+EGGS.christmas = {
+  label: 'A snowy night with a Christmas tree and three gifts. Use the arrow keys to choose a light or a gift and Enter to tap it.',
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(1225), wide = w > 520, tx = w * (wide ? .5 : .5), ty = h - 58, k = wide ? 1.08 : 1, ground = h - 44;
+    const colors = ['#ff5a5f', '#ffd166', '#4fd1b5', '#6ab7ff', '#ff9ad5'];
+    const tiers = [[-104, -14, 104], [-154, -62, 84], [-202, -112, 62], [-250, -164, 40]];
+    const tier = ([t, b, x], i) => { const n = 5 - Math.floor(i / 2), step = 2 * x / n; let d = `M0 ${t}C${x * .28} ${t + (b - t) * .5} ${x * .55} ${b - 14} ${x} ${b}`; for (let j = 0; j < n; j++) d += `q${-step / 2} 13 ${-step} 0`; d += `C${-x * .55} ${b - 14} ${-x * .28} ${t + (b - t) * .5} 0 ${t}Z`; return `<path d="${d}" fill="url(#eg-x3)"/><path d="M0 ${t}C${-x * .28} ${t + (b - t) * .5} ${-x * .55} ${b - 14} ${-x} ${b}q${step * .3} 7 ${step * .62} 4C${-x * .3} ${b - 20} ${-x * .1} ${t + (b - t) * .6} 0 ${t}Z" fill="#5fbf8f" opacity=".28"/><path d="M${x * .52} ${b - 17}Q${x * .82} ${b - 9} ${x} ${b}Q${x * .8} ${b - 1} ${x * .5} ${b - 10}ZM${-x * .4} ${b - 23}Q${-x * .75} ${b - 11} ${-x} ${b}Q${-x * .7} ${b - 3} ${-x * .38} ${b - 15}Z" fill="#f4fbff"/>`; };
+    const bulbs = [], strings = [];
+    [[3, -190, 24], [4, -139, 45], [5, -90, 66], [6, -41, 87]].forEach(([n, y, x], r) => { strings.push(`M${-x - 5} ${y - 7}Q0 ${y + 21} ${x + 5} ${y - 7}`); for (let i = 0; i < n; i++) { const u = n === 1 ? 0 : i / (n - 1) * 2 - 1; bulbs.push([u * x, y + 7 - 12 * u * u + 2, colors[(i + r * 2) % 5]]); } });
+    const on = s.mem.on = s.mem.on || bulbs.map(() => false), open = s.mem.open = s.mem.open || [false, false, false];
+    const gifts = (wide ? [[-168, 1, '#c8323c', '#ffe3a6'], [150, 1.08, '#1f7d74', '#fff3dc'], [232, .84, '#e0a63a', '#c8323c']] : [[-108, .8, '#c8323c', '#ffe3a6'], [84, .72, '#1f7d74', '#fff3dc'], [130, .62, '#e0a63a', '#c8323c']]).map(([x, z, c, r], i) => ({ x: tx + x, y: ground + (wide ? [8, 12, 4] : [12, 14, 8])[i], z, c, r }));
+    const inside = [
+      `<path d="M-8 26V-14C-8 -34 18 -34 18 -14V-8" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M-8 26V-14C-8 -34 18 -34 18 -14V-8" fill="none" stroke="#e0323e" stroke-width="10" stroke-dasharray="7 8"/><path d="M-16 4L-1 8M-8 6q-12 -12 -14 2q4 6 14 -2q10 12 15 3q-3 -9 -15 -3" fill="#1f9d6d"/>`,
+      `<g><path d="M0 -34a13 13 0 0 1 9 22l14 -2q8 1 6 8q-2 5 -8 5l-10 1 7 19q1 8 -6 8q-5 0 -7 -5l-5 -11 -5 11q-2 5 -7 5q-7 0 -6 -8l7 -19 -10 -1q-6 0 -8 -5q-2 -7 6 -8l14 2a13 13 0 0 1 9 -22z" fill="#b9713a"/><path d="M-22 -9l4 6M22 -9l-4 6M-13 17l7 3M13 17l-7 3" stroke="#fff3e0" stroke-width="2.4" stroke-linecap="round"/><circle cx="-4.5" cy="-22" r="1.9" fill="#fff"/><circle cx="4.5" cy="-22" r="1.9" fill="#fff"/><path d="M-5 -16q5 4 10 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cy="-4" r="2.3" fill="#ff5a5f"/><circle cy="5" r="2.3" fill="#4fd1b5"/></g>`,
+      `<g transform="rotate(-7)"><rect x="-32" y="-26" width="64" height="44" rx="5" fill="#fff" stroke="#0f766e" stroke-width="2"/><path d="M-32 -14H32" stroke="#0f766e" stroke-width="2" opacity=".5"/><path d="M-20 -5H20M-14 3H14" stroke="#c3d4d0" stroke-width="3" stroke-linecap="round"/><path transform="translate(-2 -22) scale(.8)" d="${STAR_PATH}" fill="#f5b82e" stroke="#fff" stroke-width="1.5"/></g>`];
+    const giftSay = ['A candy cane! Sweet work this year.', 'A gingerbread friend. It’s very proud of you.', 'A starred flashcard. You earned it.'];
+    const pine = (x, y, z, c) => `<path transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(${z.toFixed(2)})" d="M0 -84L15 -54H8L22 -29H11L28 0H-28L-11 -29H-22L-8 -54H-15Z" fill="${c}"/>`;
+    const row = (n, y, z, c) => Array.from({ length: n }, (_, i) => pine((i + rand() * .8) * w / n, y + rand() * 8, z * (.65 + rand() * .6), c)).join('');
+    s.back(`<defs>${eggLG('x1', '0 #071b34', '.55 #12405a', '1 #3d7f8c')}${eggLG('x2', '0 #eef7fb', '1 #b9d5e4')}${eggLG('x3', '0 #1f7a55', '1 #0c4a37')}${eggLG('x4', '0 #dcebf3', '1 #9dbfd2')}${eggRG('x5', '0 #fff2b8 .95', '.35 #ffd76a .45', '1 #ffd76a 0')}${eggLG('x6', '0 #57e0b8 0', '.5 #57e0b8 .34', '1 #57e0b8 0')}${eggRG('x7', '0 #ffd58a .75', '1 #ffd58a 0')}${colors.map((c, i) => eggRG('b' + i, `0 ${c} .95`, `.35 ${c} .45`, `1 ${c} 0`)).join('')}<filter id="eg-soft" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-x1)"/>${eggStars(s, w / 9, h * .55, 25)}<g filter="url(#eg-soft)"><path d="M-40 ${h * .3}C${w * .2} ${h * .02} ${w * .4} ${h * .36} ${w * .62} ${h * .13}S${w * .9} ${h * .06} ${w + 40} ${h * .2}V${h * .42}C${w * .8} ${h * .26} ${w * .7} ${h * .32} ${w * .55} ${h * .36}S${w * .2} ${h * .3} -40 ${h * .52}Z" fill="url(#eg-x6)"/></g>
+      <path d="${eggHill(s, h * .67, 20, 1.7, 1)}" fill="url(#eg-x4)" opacity=".55"/>${row(Math.ceil(w / 26), h * .72, .72, '#1c5560')}<path d="${eggHill(s, h * .75, 12, 1.3, 2.6)}" fill="url(#eg-x4)"/>
+      <g transform="translate(${w * (wide ? .84 : .87)} ${h * .765}) scale(${wide ? 1 : .56})"><ellipse cy="4" rx="92" ry="18" fill="url(#eg-x7)"/><path d="M26 -64V-88H40V-54Z" fill="#6d3b2c"/><path d="M23 -90H43V-84H23Z" fill="#f4fbff"/><path d="M-48 0V-42H48V0Z" fill="#7e4631"/><path d="M-48 -32H48M-48 -21H48M-48 -10H48" stroke="#5f3223" stroke-width="2"/><path d="M-62 -36L0 -86L62 -36Q56 -28 48 -34L0 -72L-48 -34Q-56 -28 -62 -36Z" fill="#f4fbff"/><path d="M-46 -36L0 -72L46 -36Z" fill="#6d3b2c"/><g class="egg-flick"><rect x="-36" y="-31" width="20" height="18" rx="2" fill="#ffd77a"/><rect x="18" y="-31" width="20" height="18" rx="2" fill="#ffd77a"/><circle cy="-50" r="6" fill="#ffd77a"/></g><path d="M-26 -31V-13M-36 -22H-16M28 -31V-13M18 -22H38" stroke="#5f3223" stroke-width="1.8"/><path d="M-8 0V-24Q0 -31 8 -24V0Z" fill="#4a2418"/><circle cx="4" cy="-11" r="1.5" fill="#ffd77a"/></g>
+      ${wide ? row(4, h * .8, 1.15, '#154753').replace(/translate\((\d+)/g, (_, n) => `translate(${Math.round(n * .26)}`) : ''}
+      <path d="${eggHill(s, h * .85, 7, 1.1, .4)}" fill="url(#eg-x2)"/>
+      <g transform="translate(${tx} ${ty}) scale(${k})"><ellipse cy="8" rx="112" ry="13" fill="#7fa6bd" opacity=".5"/><rect x="-11" y="-22" width="22" height="30" rx="2" fill="#6b3f2a"/><g data-tree="1">${tiers.map(tier).join('')}</g><g fill="none" stroke="#e9c46a" stroke-width="1.7" opacity=".8" pointer-events="none">${strings.map(d => `<path d="${d}"/>`).join('')}</g>
+        <circle id="egg-halo" cy="-252" r="64" fill="url(#eg-x5)" opacity="0"/><g transform="translate(-21 -276) scale(1.75)"><path id="egg-star" d="${STAR_PATH}" fill="#8d9a86" stroke="#6d7a68" stroke-width=".6"/></g>
+        ${bulbs.map(([x, y, c], i) => `<g data-b="${i}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="11" fill="transparent"/><g class="halo" opacity="0"><circle r="21" fill="url(#eg-b${colors.indexOf(c)})"/></g><rect x="-2" y="-7" width="4" height="4" rx="1" fill="#caa24a"/><ellipse class="bulb" rx="4.8" ry="6" fill="#6f8f86"/><ellipse cx="-1.5" cy="-2" rx="1.3" ry="2" fill="#fff" opacity=".55"/></g>`).join('')}</g>
+      ${gifts.map((g, i) => `<g data-g="${i}" transform="translate(${g.x} ${g.y}) scale(${g.z})"><ellipse cy="2" rx="40" ry="6" fill="#7fa6bd" opacity=".6"/><g id="egg-in${i}" opacity="0"><g transform="translate(0 -24)">${inside[i]}</g></g><path d="M-30 0V-40H30V0Z" fill="${g.c}"/><path d="M14 0V-40H30V0Z" fill="#000" opacity=".1"/><path d="M-6 0V-40H6V0Z" fill="${g.r}"/><g id="egg-lid${i}"><rect x="-35" y="-52" width="70" height="14" rx="2.5" fill="${g.c}"/><rect x="-35" y="-41" width="70" height="3" fill="#000" opacity=".12"/><rect x="-6" y="-52" width="12" height="14" fill="${g.r}"/><path d="M0 -52C-26 -80 -34 -56 0 -52C34 -56 26 -80 0 -52Z" fill="${g.r}"/><path d="M-3 -55C-16 -67 -20 -59 -3 -55M3 -55C16 -67 20 -59 3 -55" fill="${g.c}" opacity=".7"/></g></g>`).join('')}`);
+    const lidAt = (i, e, up) => `translate(${[-54, -52, 50][i] * e} ${40 * e - up}) rotate(${[-13, -13, 13][i] * e + up * (i === 2 ? .3 : -.3)} 0 -44)`;   // from the box to the snow beside it
+    const lit = () => on.filter(Boolean).length;
+    const paint = i => { const g = s.q(`[data-b="${i}"]`); g.querySelector('.bulb').setAttribute('fill', on[i] ? bulbs[i][2] : '#6f8f86'); const halo = g.querySelector('.halo'); halo.setAttribute('opacity', on[i] ? 1 : 0); halo.classList.toggle('egg-tw', on[i]); halo.style.animationDelay = -i * .37 + 's'; };
+    const star = () => { const yes = lit() === bulbs.length, el = s.q('#egg-star'); el.setAttribute('fill', yes ? '#ffd84d' : '#8d9a86'); el.setAttribute('stroke', yes ? '#fff3b0' : '#6d7a68'); s.q('#egg-halo').setAttribute('opacity', yes ? 1 : 0); return yes; };
+    const at = i => [tx + bulbs[i][0] * k, ty + bulbs[i][1] * k];
+    function flip(list) {
+      const was = lit() === bulbs.length;
+      list.forEach(i => { on[i] = !on[i]; paint(i); if (on[i]) { const [x, y] = at(i); bits.burst(x, y, 5, 60, () => ({ color: bulbs[i][2], size: eggRnd(.4, .9), life: .6, g: 20, drag: 2 })); } });
+      if (star() && !was) { s.say('Merry Christmas! The whole tree is lit.'); bits.burst(tx, ty - 252 * k, 44, 300, i => ({ color: i % 3 ? '#ffe28a' : '#ffffff', size: eggRnd(.6, 1.7), life: eggRnd(1, 1.9), g: 60, drag: 1.6 })); }
+      else if (lit() < bulbs.length) s.say(lit() ? `${lit()} of ${bulbs.length} lights are on.` : 'All the lights are off.');
+    }
+    function unwrap(i) {
+      const g = gifts[i]; s.say(giftSay[i]);
+      const item = s.q('#egg-in' + i);
+      if (open[i]) { if (!s.calm) s.tween(600, t => item.setAttribute('transform', `translate(0 ${-54 - Math.sin(t * Math.PI) * 18})`)); return; }
+      open[i] = true; item.setAttribute('opacity', 1);
+      s.tween(s.calm ? 1 : 800, t => { const e = eggOut(t); s.q('#egg-lid' + i).setAttribute('transform', lidAt(i, e, 110 * Math.sin(Math.PI * e))); item.setAttribute('transform', `translate(0 ${-54 * eggBack(t)}) scale(${.4 + .6 * e})`); });
+      bits.burst(g.x, g.y - 50 * g.z, 26, 230, n => ({ color: colors[n % 5], size: eggRnd(.5, 1.3), life: eggRnd(.8, 1.4), g: 120, drag: 1.4, vy: eggRnd(-280, -40) }));
+    }
+    on.forEach((_, i) => paint(i)); star();
+    open.forEach((o, i) => { if (o) { s.q('#egg-in' + i).setAttribute('opacity', 1); s.q('#egg-in' + i).setAttribute('transform', 'translate(0 -54)'); s.q('#egg-lid' + i).setAttribute('transform', lidAt(i, 1, 0)); } });
+    s.tap = (p, el) => {
+      const g = el.closest('[data-g]'), b = el.closest('[data-b]');
+      if (g) return unwrap(+g.dataset.g);
+      if (b) return flip([+b.dataset.b]);
+      const off = on.map((o, i) => o ? -1 : i).filter(i => i >= 0);
+      if (el.closest('[data-tree]') && off.length) flip(off.sort((a, b) => Math.hypot(at(a)[0] - p.x, at(a)[1] - p.y) - Math.hypot(at(b)[0] - p.x, at(b)[1] - p.y)).slice(0, 3));
+    };
+    s.items = () => [...bulbs.map((b, i) => ({ x: at(i)[0], y: at(i)[1], label: `Light ${i + 1}, ${on[i] ? 'on' : 'off'}`, go: () => flip([i]) })), ...gifts.map((g, i) => ({ x: g.x, y: g.y - 24 * g.z, label: `Gift ${i + 1}, ${open[i] ? 'open' : 'wrapped'}`, go: () => unwrap(i) }))];
+    // Snow settles column by column and slides toward lower neighbours, so it piles up in soft drifts
+    const step = 4, cols = Math.ceil(w / step) + 2, pile = s.mem.pile && s.mem.pile.length === cols ? s.mem.pile : (s.mem.pile = Array.from({ length: cols }, (_, i) => 5 + 3 * Math.sin(i * .09) + 2 * Math.sin(i * .23)));
+    const base = h - 14, cap = i => 30 + 7 * Math.sin(i * .05) + 5 * Math.sin(i * .13 + 1);
+    const flakes = Array.from({ length: s.calm ? 0 : Math.round(60 + w / 7) }, () => ({ x: eggRnd(0, w), y: eggRnd(-20, h), r: eggRnd(.8, 3), ph: eggRnd(0, 6) }));
+    s.frame = (dt, t) => {
+      ctx.fillStyle = '#fff';
+      flakes.forEach(f => {
+        f.y += (18 + f.r * 19) * dt; f.x += (Math.sin(t * .9 + f.ph) * 13 + 7) * dt;
+        const c = Math.max(1, Math.min(cols - 2, Math.round(f.x / step)));
+        if (f.y > base - pile[c]) { if (f.r > 1.6 && pile[c] < cap(c)) for (let j = -2; j <= 2; j++) if (pile[c + j] !== undefined) pile[c + j] += (3 - Math.abs(j)) * .13; f.y = -6; f.x = eggRnd(-10, w); }
+        if (f.x > w + 6) f.x = -6;
+        ctx.globalAlpha = .45 + f.r * .18; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill();
+      });
+      for (let i = 1; i < cols - 1; i++) pile[i] += ((pile[i - 1] + pile[i + 1]) / 2 - pile[i]) * Math.min(1, dt * 1.5);
+      ctx.globalAlpha = 1;
+      const g = ctx.createLinearGradient(0, base - 40, 0, h); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfe3ee');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, h); pile.forEach((p, i) => ctx.lineTo(i * step, base - p)); ctx.lineTo(w, h); ctx.fill();
+      bits.draw(dt);
+    };
+    s.say(lit() === bulbs.length ? 'Merry Christmas! The whole tree is lit.' : 'Tap the tree to light it, and tap a gift to open it.');
+  }
+};
+
+
+/* Lunar New Year: two strings of firecrackers beside a red door. */
+EGGS.lunar = {
+  label: 'Two strings of firecrackers beside a red door. Use the arrow keys to choose a string and Enter to light it.',
+  play(s) {
+    const { w, h, ctx, dpr } = s, bits = eggBits(s), rand = eggSeed(888), wide = w > 520, floor = h - 66, cx = w / 2, dw = wide ? 190 : 128, dh = wide ? 232 : 208, top = floor - dh, eave = top - 34;
+    const year = s.date.getFullYear(), animal = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'][(year - 4) % 12];
+    const xs = wide ? [cx - dw / 2 - 74, cx + dw / 2 + 74] : [cx - dw / 2 - 45, cx + dw / 2 + 45], y0 = eave + 16, rows = wide ? 15 : 13, gap = 12.5;
+    const lantern = (x, y, k, d) => `<g transform="translate(${x} ${y}) scale(${k})"><g class="egg-sway" style="animation-delay:-${d}s"><path d="M0 -40V0" stroke="#e8b64c" stroke-width="2"/><circle cy="28" r="70" fill="url(#eg-l5)"/><rect x="-13" y="-2" width="26" height="7" rx="2" fill="#e8b64c"/><ellipse cy="28" rx="36" ry="27" fill="url(#eg-l4)"/><path d="M0 1C-14 12 -14 44 0 55M0 1C14 12 14 44 0 55M0 1C-34 8 -34 48 0 55M0 1C34 8 34 48 0 55" fill="none" stroke="#a3161c" stroke-width="1.5" opacity=".55"/><rect x="-13" y="51" width="26" height="7" rx="2" fill="#e8b64c"/><path d="M-7 58V84M0 58V92M7 58V84" stroke="#f0c05a" stroke-width="2.2" stroke-linecap="round"/></g></g>`;
+    const studs = side => Array.from({ length: 15 }, (_, i) => `<circle cx="${side * dw * (.09 + (i % 3) * .16)}" cy="${-dh + 26 + Math.floor(i / 3) * (dh - 46) / 4}" r="3.4" fill="url(#eg-l3)"/>`).join('');
+    const fu = side => `<g transform="translate(${side * dw * .25} ${-dh * .55})"><g class="fu egg-fb" style="transform-origin:50% 50%"><rect x="-24" y="-24" width="48" height="48" rx="3" transform="rotate(45) scale(${wide ? 1 : .72})" fill="#d81e28" stroke="#f3c863" stroke-width="2.5"/><text y="${wide ? 11 : 8}" text-anchor="middle" font-size="${wide ? 32 : 23}" font-weight="700" fill="#f9d777" style="font-family:'Kaiti SC','STKaiti','KaiTi','Songti SC','Noto Serif CJK SC','Source Han Serif SC',serif">福</text></g></g>`;
+    const brick = Array.from({ length: Math.ceil(floor / 17) }, (_, r) => `M0 ${r * 17}H${w}` + Array.from({ length: Math.ceil(w / 42) + 1 }, (_, c) => `M${c * 42 + (r % 2) * 21} ${r * 17}v17`).join('')).join('');
+    let tiles = '';
+    for (let x = -8; x < w + 16; x += 17) tiles += `<path d="M${x} ${eave - 26}h13v26h-13z" fill="url(#eg-l7)"/><circle cx="${x + 6.5}" cy="${eave + 1}" r="7" fill="#1f6d64"/><circle cx="${x + 6.5}" cy="${eave + 1}" r="3.6" fill="#58b3a4"/>`;
+    const cracker = (x, y, r, i) => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-4.5" y="0" width="9" height="25" rx="2" fill="url(#eg-l6)"/><rect x="-4.5" y="3" width="9" height="3" fill="#f3c863"/><rect x="-4.5" y="19" width="9" height="3" fill="#f3c863"/></g>`;
+    const string = (x, i) => `<g data-i="${i}" transform="translate(${x} ${y0})"><rect x="-32" y="-10" width="64" height="${rows * gap + 74}" fill="transparent"/><g id="egg-str${i}"><path d="M0 -22V${rows * gap + 20}" stroke="#7d1216" stroke-width="2.5"/><g class="row"><path d="M-13 -8H13L9 6H-9Z" fill="url(#eg-l3)"/><circle cy="-12" r="6" fill="url(#eg-l3)"/></g>${Array.from({ length: rows }, (_, r) => `<g class="row">${cracker(-3, 8 + r * gap, 34, i)}${cracker(3, 8 + r * gap, -34, i)}${r % 2 ? cracker(0, 6 + r * gap, 0, i) : ''}</g>`).join('')}<path class="fuse" d="M0 ${rows * gap + 14}q5 8 0 16t0 16" fill="none" stroke="#c9b48a" stroke-width="2.5" stroke-linecap="round"/></g></g>`;
+    s.back(`<defs>${eggLG('l0', '0 #061526', '1 #1b3550')}${eggLG('l1', '0 #5a1219', '1 #7c1c20')}${eggLG('l2', '0 #c92a2c', '1 #94151d')}${eggRG('l3', '0 #ffe9a3', '.6 #e8b64c', '1 #b57d22')}${eggRG('l4', '0 #ff9a4a', '.55 #ee3a2e', '1 #b8141f')}${eggRG('l5', '0 #ffb24d .55', '1 #ff8a3d 0')}${eggLG('l6', '0 #ff5a4a', '.5 #e2222b', '1 #a90f1c')}${eggLG('l7', '0 #0f4a45', '1 #1c675e')}${eggLG('l8', '0 #b8a797', '1 #7e6d63')}${eggRG('l9', '0 #ffcf7a .6', '1 #ffb14d 0')}</defs>
+      <rect width="${w}" height="${floor}" fill="url(#eg-l1)"/><path d="${brick}" stroke="#3e0b12" stroke-width="1.5" opacity=".45" fill="none"/>
+      <rect y="${floor}" width="${w}" height="${h - floor}" fill="url(#eg-l8)"/><path d="M0 ${floor + 22}H${w}M0 ${floor + 46}H${w}${Array.from({ length: Math.ceil(w / 74) + 1 }, (_, i) => `M${i * 74} ${floor}v22M${i * 74 + 37} ${floor + 22}v24M${i * 74 + 10} ${floor + 46}v24`).join('')}" stroke="#5d4d45" stroke-width="1.5" opacity=".5"/><rect y="${floor}" width="${w}" height="7" fill="#2b0a0d" opacity=".28"/>
+      <ellipse id="egg-warm" cx="${cx}" cy="${floor - dh / 2}" rx="${dw * 1.5}" ry="${dh * .8}" fill="url(#eg-l9)" opacity=".5"/>
+      <g transform="translate(${cx} ${floor})"><path d="M${-dw / 2 - 18} 0V${-dh - 14}H${dw / 2 + 18}V0Z" fill="#3c0c10"/><path d="M${-dw / 2 - 11} 0V${-dh - 7}H${dw / 2 + 11}V0" fill="none" stroke="#e8b64c" stroke-width="2.5"/><rect x="${-dw / 2}" y="${-dh}" width="${dw}" height="${dh}" fill="url(#eg-l2)"/><path d="M0 ${-dh}V0" stroke="#560a10" stroke-width="3"/>${[-1, 1].map(d => studs(d) + fu(d) + `<g transform="translate(${d * 12} ${-dh * .3})"><circle r="6" fill="url(#eg-l3)"/><circle cy="7" r="7" fill="none" stroke="#e8b64c" stroke-width="2.2"/></g>`).join('')}<path d="M${-dw / 2 - 24} 0h${dw + 48}v9h${-dw - 48}z" fill="#8a7568"/></g>
+      <rect y="0" width="${w}" height="${Math.max(0, eave - 25)}" fill="url(#eg-l0)"/>${eggStars(s, w / 14, Math.max(0, eave - 34), 8)}${tiles}<rect y="${eave - 32}" width="${w}" height="8" fill="#2f857a"/><rect y="${eave + 7}" width="${w}" height="7" fill="#320a0e"/>
+      ${wide ? lantern(cx - dw / 2 - 170, eave + 48, 1.05, .4) + lantern(cx + dw / 2 + 170, eave + 48, 1.05, 2.1) + (w > 760 ? lantern(cx - dw / 2 - 262, eave + 40, .8, 3) + lantern(cx + dw / 2 + 262, eave + 40, .8, 1.2) : '') : ''}
+      ${xs.map(string).join('')}`);
+    // Red paper that has landed is drawn once onto its own sheet, so thousands of scraps cost nothing
+    const paper = document.createElement('canvas'); paper.width = w * dpr; paper.height = h * dpr;
+    const pq = paper.getContext('2d'); pq.scale(dpr, dpr);
+    const reds = ['#e2222b', '#ff4a3d', '#b9131f', '#ff6d57', '#e8b64c'];
+    let scraps = [], smoke = [];
+    const puff = eggSprite(90, 1, q => { const g = q.createRadialGradient(0, 0, 0, 0, 0, 45); g.addColorStop(0, 'rgb(255 238 220 / .5)'); g.addColorStop(1, 'rgb(255 238 220 / 0)'); q.fillStyle = g; q.fillRect(-45, -45, 90, 90); });
+    const state = s.mem.lit = s.mem.lit || [0, 0];                       // 0 waiting, 1 burning, 2 done
+    const boom = (x, y, big) => {
+      if (!s.calm) bits.add({ x, y, color: '#ffd36b', size: big ? 7 : 4.2, life: .16, g: 0, vx: 0, vy: 0 });
+      for (let i = 0; i < (big ? 60 : 22); i++) { const a = eggRnd(0, 6.3), v = eggRnd(60, big ? 420 : 280); scraps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, rot: a, spin: eggRnd(-12, 12), c: eggPick(reds), sw: eggRnd(2, 5), sh: eggRnd(4, 8), floor: floor + eggRnd(5, h - floor - 4) }); }
+      bits.burst(x, y, big ? 30 : 7, big ? 330 : 210, () => ({ color: eggPick(['#ffe08a', '#ffb347', '#fff6d8']), size: eggRnd(.4, 1.1), life: eggRnd(.25, .6), g: 160, drag: 2 }));
+      if (!s.calm) smoke.push({ x, y, vx: eggRnd(-14, 14), age: 0, life: eggRnd(1.5, 2.6) });
+    };
+    function light(i) {
+      if (state[i] === 1) return;
+      if (state[i] === 2) { if (state[0] === 2 && state[1] === 2) reset(); return; }
+      state[i] = 1;
+      const g = s.q('#egg-str' + i), all = [...g.querySelectorAll('.row')], fuse = g.querySelector('.fuse'), len = fuse.getTotalLength(), x = xs[i];
+      s.say(s.calm ? 'The fuse is lit.' : 'The fuse is lit. Cover your ears!');
+      s.tween(1100, k => { const p = fuse.getPointAtLength(len * (1 - k)); fuse.setAttribute('stroke-dasharray', `${len * (1 - k)} ${len}`); bits.add({ x: x + p.x, y: y0 + p.y, vx: eggRnd(-60, 60), vy: eggRnd(-40, 70), color: '#ffd36b', size: eggRnd(.6, 1.5), life: .35, g: 90 }); }).then(async () => {
+        fuse.remove();
+        for (let r = rows; r >= 1; r--) {
+          await s.tween(s.calm ? 160 : eggRnd(75, 135), k => { if (!s.calm) g.setAttribute('transform', `rotate(${Math.sin(performance.now() / 45) * 3.5})`); });
+          all[r].remove(); boom(x + eggRnd(-9, 9), y0 + 18 + (r - 1) * gap);
+        }
+        g.setAttribute('opacity', 0); boom(x, y0 - 4, true); state[i] = 2;
+        const both = state[0] === 2 && state[1] === 2;
+        if (!both) return s.say('What a sound! One more string to go.');
+        s.say(`Happy Lunar New Year! Welcome to the Year of the ${animal}.`);
+        s.after(300, celebrate);
+        s.after(6500, () => s.say(`Welcome to the Year of the ${animal}. Tap a string’s place to hang new firecrackers.`));
+      });
+    }
+    function celebrate() {                       // the door glows and gold coins rain down
+      s.tween(900, k => s.q('#egg-warm').setAttribute('opacity', .5 + .5 * k));
+      s.all('.fu').forEach((f, i) => { if (!s.calm) f.animate([{ transform: 'none' }, { transform: 'scale(1.35) rotate(180deg)', offset: .5 }, { transform: 'scale(1) rotate(360deg)' }], { duration: 1300, delay: i * 160, easing: 'cubic-bezier(.4,0,.2,1)' }); });
+      const coin = eggSprite(28, dpr, q => { const g = q.createLinearGradient(-9, -9, 9, 9); g.addColorStop(0, '#fff1a8'); g.addColorStop(.5, '#f2b632'); g.addColorStop(1, '#b9771a'); q.fillStyle = g; q.beginPath(); q.arc(0, 0, 11, 0, 7); q.rect(-3.5, -3.5, 7, 7); q.fill('evenodd'); q.strokeStyle = '#fff3b8'; q.lineWidth = 1.2; q.beginPath(); q.arc(0, 0, 8.6, 0, 7); q.stroke(); });
+      for (let i = 0; i < (s.calm ? 10 : 54); i++) s.after(i * 35, () => bits.add({ x: eggRnd(10, w - 10), y: -14, vx: eggRnd(-20, 20), vy: eggRnd(90, 180), sprite: coin, flat: true, size: eggRnd(.6, 1.1), life: 2.3, g: 190, drag: .3, spin: eggRnd(-2, 2) }));
+    }
+    function reset() {
+      state[0] = state[1] = 0;
+      s.all('[data-i]').forEach((g, i) => { g.outerHTML = string(xs[i], i); });
+      xs.forEach((_, i) => s.tween(700, k => s.q('#egg-str' + i).setAttribute('transform', `translate(0 ${-300 * (1 - eggOut(k))})`)));
+      s.say('Fresh firecrackers. Tap a string to light it.');
+    }
+    s.tap = (p, el) => { const g = el.closest('[data-i]'); if (g) light(+g.dataset.i); };
+    s.items = () => xs.map((x, i) => ({ x, y: y0 + rows * gap / 2, label: `${i ? 'Right' : 'Left'} string, ${['ready to light', 'popping', 'finished'][state[i]]}`, go: () => light(i) }));
+    s.frame = (dt, t) => {
+      ctx.drawImage(paper, 0, 0, w, h);
+      if (!s.calm) state.forEach((v, i) => { if (!v) { const g = s.q('#egg-str' + i); if (!s.tweens.length) g.setAttribute('transform', `rotate(${Math.sin(t * 1.1 + i * 2) * 1.3})`); } });
+      smoke = smoke.filter(p => { p.age += dt; const k = p.age / p.life; if (k >= 1) return false; p.y -= 24 * dt; p.x += p.vx * dt; eggStamp(ctx, puff, p.x, p.y, { sx: .5 + k * 1.3, sy: .5 + k * 1.3, a: (1 - k) * .55 }); return true; });
+      const draw = (q, p, flat) => { q.save(); q.translate(p.x, p.y); q.rotate(p.rot); q.scale(1, flat ? .55 : Math.abs(Math.cos(p.rot * 1.7)) * .8 + .2); q.fillStyle = p.c; q.fillRect(-p.sw / 2, -p.sh / 2, p.sw, p.sh); q.restore(); };
+      scraps = scraps.filter(p => {
+        p.vx *= Math.exp(-2.2 * dt); p.vy = p.vy * Math.exp(-2.2 * dt) + 330 * dt; p.x += (p.vx + Math.sin(t * 5 + p.sw * 9) * 16) * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+        if (p.y >= p.floor) { p.y = p.floor; draw(pq, p, true); return false; }
+        draw(ctx, p); return true;
+      });
+      bits.draw(dt);
+    };
+    if (state.some(Boolean)) { state[0] = state[1] = 0; }                // the window was resized: hang fresh strings
+    s.say('Tap a string of firecrackers to light the fuse.');
+  }
+};
+
+/* Lantern Festival: solve a riddle to release each lantern over the river. */
+EGGS.lantern = {
+  label: 'Five paper lanterns on a pier. Use the arrow keys to choose one and Enter to read its riddle.',
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(115), wide = w > 520, shore = Math.round(h * .66), mx = w * (wide ? .5 : .5), my = h * .2, k = wide ? 1 : .8, pier = h - 34;
+    const riddles = [
+      ['Boiled round and white, sweet inside, eaten tonight with family by your side. What am I?', 'Tangyuan', ['Dumpling', 'Mooncake']],
+      ['Two hands and a face, but no arms and no legs. What am I?', 'A clock', ['A doll', 'A mirror']],
+      ['I’m thin, then round, then thin again, and I start over every month. What am I?', 'The moon', ['A candle', 'A balloon']],
+      ['The more you take, the more you leave behind. What are they?', 'Footsteps', ['Photos', 'Coins']],
+      ['I have cities but no houses, and rivers but no water. What am I?', 'A map', ['A dream', 'A desert']],
+      ['I have many teeth, but I never bite. What am I?', 'A comb', ['A shark', 'A zipper']],
+      ['The more I dry, the wetter I get. What am I?', 'A towel', ['The rain', 'A sponge']],
+      ['I’m full of holes, and I still hold water. What am I?', 'A sponge', ['A net', 'A cloud']],
+      ['Break me and I’m finally useful. What am I?', 'An egg', ['A promise', 'A record']],
+      ['I have a spine but no bones, and leaves but no branches. What am I?', 'A book', ['A tree', 'A fish']]];
+    const xs = [0, 1, 2, 3, 4].map(i => w / 2 + (i - 2) * Math.min(118, w / 5.1)), ly = pier - 26 * k;
+    const spots = (wide ? [[.13, .3], [.3, .16], [.68, .15], [.87, .3], [.5, .44]] : [[.16, .33], [.3, .14], [.74, .13], [.86, .35], [.5, .46]]).map(([x, y]) => [x * w, y * h]);
+    const mem = s.mem, order = mem.order = mem.order || [...riddles.keys()].sort(() => Math.random() - .5).slice(0, 5), free = mem.free = mem.free || [false, false, false, false, false];
+    const roof = (x, y, z, n) => { let d = ''; for (let i = 0; i < n; i++) { const ww = 46 - i * 9, yy = -i * 27; d += `<path d="M${-ww + 9} ${yy}V${yy - 18}H${ww - 9}V${yy}Z" fill="#0a1c33"/><path d="M${-ww - 9} ${yy - 14}Q${-ww + 4} ${yy - 18} ${-ww + 12} ${yy - 30}H${ww - 12}Q${ww - 4} ${yy - 18} ${ww + 9} ${yy - 14}Q0 ${yy - 21} ${-ww - 9} ${yy - 14}Z" fill="#061326"/>` + [-.5, 0, .5].map(u => `<rect x="${u * (ww - 14) * 1.3 - 3}" y="${yy - 13}" width="6" height="9" fill="#ffc46b" opacity="${.55 + rand() * .4}"/>`).join(''); } return `<g transform="translate(${x} ${y}) scale(${z})">${d}${n > 2 ? `<path d="M-1 ${-n * 27 - 1}V${-n * 27 - 18}H1V${-n * 27 - 1}Z" fill="#061326"/>` : ''}</g>`; };
+    const town = wide ? [[.05, .8, 2], [.13, 1, 3], [.215, .72, 1], [.29, .8, 2], [.72, .75, 1], [.79, .85, 2], [.88, 1.1, 4], [.965, .8, 2]] : [[.05, .7, 2], [.2, .62, 1], [.82, .62, 1], [.95, .8, 3]];
+    const lamp = (i) => `<g data-i="${i}"><g class="body"><circle class="aura" cy="-4" r="66" fill="url(#eg-n4)" opacity="0"/><rect x="-26" y="-40" width="52" height="84" fill="transparent"/><path class="skin" d="M-15 24C-25 4 -25 -20 -14 -31Q0 -37 14 -31C25 -20 25 4 15 24Q0 29 -15 24Z" fill="url(#eg-n5)"/><path d="M-6 26C-12 6 -12 -20 -6 -34M6 26C12 6 12 -20 6 -34" fill="none" stroke="#8d3317" stroke-width="1.2" opacity=".5"/><ellipse class="base" cy="24.5" rx="15" ry="3.6" fill="#7c3a1e"/><ellipse class="fire" cy="21" rx="5" ry="6" fill="#fff5c4" opacity="0"/><path d="M0 28V34" stroke="#d9a54a" stroke-width="1.5"/><rect x="-6" y="34" width="12" height="17" rx="1.5" fill="#f7e6c0"/><path d="M-3 38h6M-3 42h6M-3 46h4" stroke="#b4552d" stroke-width="1.2"/></g></g>`;
+    s.back(`<defs>${eggLG('n1', '0 #071530', '.55 #17355f', '1 #4a5f8c')}${eggLG('n2', '0 #2b4474', '.4 #13264a', '1 #081428')}${eggRG('n3', '0 #fff3cf .75', '.35 #ffe6a8 .25', '1 #ffe6a8 0')}${eggRG('n4', '0 #ffb14d .7', '.5 #ff9a3d .22', '1 #ff8a2d 0')}${eggLG('n5', '0 #a3492d', '1 #c9683a')}${eggLG('n6', '0 #ff7d3a', '.55 #ffab4d', '1 #fff0a6')}${eggLG('n7', '0 #fff0c4 .5', '1 #fff0c4 0')}</defs>
+      <rect width="${w}" height="${shore}" fill="url(#eg-n1)"/>${eggStars(s, w / 9, shore * .8, 115)}<circle cx="${mx}" cy="${my}" r="130" fill="url(#eg-n3)"/><circle cx="${mx}" cy="${my}" r="34" fill="#fff4d2"/><g fill="#ecd9a6" opacity=".6"><circle cx="${mx - 11}" cy="${my - 8}" r="6"/><circle cx="${mx + 12}" cy="${my + 9}" r="8"/><circle cx="${mx + 10}" cy="${my - 15}" r="3.5"/></g>
+      <path d="${eggHill(s, shore - 52, 24, 2.2, 1)}" fill="#1d3a66" opacity=".8"/><path d="${eggHill(s, shore - 24, 15, 3.1, 2.5)}" fill="#142c52"/>${town.map(([x, z, n]) => roof(x * w, shore + 1, z, n)).join('')}
+      <rect y="${shore}" width="${w}" height="${h - shore}" fill="url(#eg-n2)"/><path d="M${mx - 30} ${shore}h60l22 ${h - shore}h-104z" fill="url(#eg-n7)" opacity=".55"/>
+      <g transform="translate(${mx} ${shore + 3}) scale(${wide ? 1 : .72})"><path d="M-126 4Q-70 -4 -46 -22Q0 -48 46 -22Q70 -4 126 4H34A34 22 0 0 0 -34 4Z" fill="#0a1c33"/><path d="M-120 -5Q-70 -14 -46 -32Q0 -58 46 -32Q70 -14 120 -5" fill="none" stroke="#0a1c33" stroke-width="3"/><path d="M-90 -10v12M-66 -18v14M-46 -32v14M-24 -42v12M0 -46v12M24 -42v12M46 -32v14M66 -18v14M90 -10v12" stroke="#0a1c33" stroke-width="2.5"/></g>
+      <g id="egg-up"></g><path d="M0 ${pier}H${w}V${pier + 9}H0Z" fill="#6b4227"/><path d="M0 ${pier + 9}H${w}V${h}H0Z" fill="#3b2115"/><path d="${Array.from({ length: Math.ceil(w / 40) }, (_, i) => `M${i * 40 + 18} ${pier}v9`).join('')}" stroke="#3b2115" stroke-width="1.5"/><path d="${Array.from({ length: Math.ceil(w / 120) + 1 }, (_, i) => `M${i * 120 + 30} ${pier + 9}v40`).join('')}" stroke="#26140d" stroke-width="9"/>
+      <g id="egg-row">${xs.map((x, i) => lamp(i)).join('')}</g>`);
+    const els = s.all('[data-i]'), pos = xs.map((x, i) => free[i] ? { x: spots[i][0], y: spots[i][1], z: .74 * k } : { x, y: ly - 24 * k, z: k });
+    const put = (i, sway = 0) => { const p = pos[i]; els[i].setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) scale(${p.z.toFixed(3)}) rotate(${sway.toFixed(2)})`); };
+    const glow = (i, on) => { const g = els[i]; g.querySelector('.skin').setAttribute('fill', on ? 'url(#eg-n6)' : 'url(#eg-n5)'); g.querySelector('.fire').setAttribute('opacity', on ? 1 : 0); s.tween(500, t => g.querySelector('.aura').setAttribute('opacity', on ? t : 1 - t)); };
+    const small = eggSprite(50, s.dpr, q => { const a = q.createRadialGradient(0, 0, 2, 0, 0, 25); a.addColorStop(0, 'rgb(255 177 77 / .6)'); a.addColorStop(1, 'rgb(255 138 45 / 0)'); q.fillStyle = a; q.fillRect(-25, -25, 50, 50); const g = q.createLinearGradient(0, -10, 0, 9); g.addColorStop(0, '#ff7d3a'); g.addColorStop(1, '#fff0a6'); q.fillStyle = g; q.beginPath(); q.moveTo(-5, 9); q.bezierCurveTo(-9, 1, -8, -8, -5, -11); q.quadraticCurveTo(0, -13, 5, -11); q.bezierCurveTo(8, -8, 9, 1, 5, 9); q.fill(); });
+    let sky = [], reading = -1;
+    const drift = (n, y0) => { for (let i = 0; i < n; i++) sky.push({ x: eggRnd(0, w), y: y0 + eggRnd(0, h * .5), z: eggRnd(.3, 1), ph: eggRnd(0, 6) }); };
+    drift(Math.round(w / 90), h * .15); if (free.every(Boolean)) drift(w / 18, h * .1);
+    const left = () => free.filter(f => !f).length;
+    function read(i) {
+      if (free[i]) { bits.burst(pos[i].x, pos[i].y, 12, 90, () => ({ color: '#ffcf7a', size: eggRnd(.5, 1.1), life: .9, g: -10, drag: 2 })); return; }
+      if (reading === i) return;
+      if (reading >= 0) glow(reading, false);
+      reading = i; glow(i, true);
+      const [q, yes, no] = riddles[order[i]], c = s.card(`<p>${q}</p>${[yes, ...no].sort(() => Math.random() - .5).map(a => `<button>${a}</button>`).join('')}`);
+      c.style.cssText = 'top:1rem;bottom:auto';                      // above the pier, so the lantern stays in view
+      c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Riddle');
+      s.say('Answer the riddle to release the lantern.');
+      c.onclick = e => {
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        if (b.textContent !== yes) { b.disabled = true; s.say('Not quite. Try another answer.'); if (!s.calm) c.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 260 }); (c.querySelector('button:not(:disabled)') || s.box).focus({ preventScroll: true }); return; }
+        const keyboard = e.detail === 0;
+        s.card(null); if (keyboard) s.box.focus({ preventScroll: true });
+        release(i, yes);
+      };
+      c.querySelector('button').focus({ preventScroll: true });
+    }
+    function release(i, answer) {
+      free[i] = true; reading = -1; s.q('#egg-up').appendChild(els[i]);
+      const a = { ...pos[i] }, [bx, by] = spots[i];
+      bits.burst(a.x, a.y, 26, 170, () => ({ color: eggPick(['#ffcf7a', '#fff0b8']), size: eggRnd(.5, 1.4), life: eggRnd(.8, 1.4), g: -20, drag: 2 }));
+      s.tween(s.calm ? 1 : 3600, t => { const e = eggIO(t); pos[i] = { x: a.x + (bx - a.x) * e + Math.sin(t * 6) * 10 * (1 - t), y: a.y + (by - a.y) * e, z: a.z + (.74 * k - a.z) * e }; });
+      const n = left();
+      s.say(n ? `${answer}! ${n} more lantern${n === 1 ? '' : 's'} to release.` : `${answer}! Every lantern is flying.`);
+      if (!n) s.after(1800, () => { drift(w / 12, h * .75); s.say('Every lantern is flying. Happy Lantern Festival!'); });
+    }
+    s.tap = (p, el) => { const g = el.closest('[data-i]'); if (g) read(+g.dataset.i); else if (reading >= 0) { glow(reading, false); reading = -1; s.card(null); s.say('Tap a lantern to read its riddle.'); } };
+    s.items = () => pos.map((p, i) => ({ x: p.x, y: p.y, label: `Lantern ${i + 1}, ${free[i] ? 'released' : 'waiting'}`, go: () => read(i) }));
+    s.frame = (dt, t) => {
+      sky = sky.filter(l => {
+        if (!s.calm) { l.y -= (5 + 11 * l.z) * dt; l.x += Math.sin(t * .5 + l.ph) * 5 * dt; }
+        if (l.y < -30) { l.y = shore - 40; l.x = eggRnd(0, w); l.in = 0; }
+        l.in = Math.min(1, (l.in ?? 0) + dt * .6);
+        const a = l.in * Math.min(1, (shore - l.y) / 60) * (.35 + l.z * .6);
+        if (a > 0) { eggStamp(ctx, small, l.x, l.y, { sx: l.z * .85, sy: l.z * .85, a }); }
+        const ry = shore + (shore - l.y) * (pier - shore) / shore;          // reflection on the river
+        if (a > 0) eggStamp(ctx, small, l.x + (s.calm ? 0 : Math.sin(t * 2 + l.ph) * 2), ry, { sx: l.z * .85, sy: l.z * .35, a: a * .4 });
+        return true;
+      });
+      els.forEach((_, i) => { if (free[i]) { const p = pos[i], x = p.x, y = p.y; if (!s.calm) { p.x = x + Math.sin(t * .6 + i) * 5; p.y = y + Math.sin(t * .8 + i * 2) * 5; } put(i, s.calm ? 0 : Math.sin(t * .7 + i) * 3); p.x = x; p.y = y; } else put(i, 0); });
+      bits.draw(dt);
+    };
+    els.forEach((_, i) => { if (free[i]) { s.q('#egg-up').appendChild(els[i]); glow(i, true); } });
+    s.say(left() ? 'Tap a lantern to read its riddle.' : 'Every lantern is flying. Happy Lantern Festival!');
+  }
+};
+
+/* Dragon Boat Festival: move the rice dumplings (zongzi) from the steamer to the plate. */
+EGGS.dragonboat = {
+  label: 'A bamboo steamer with six rice dumplings, and a plate. Use the arrow keys to choose a dumpling and Enter to serve it.',
+  swipe: true,
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), wide = w > 520, table = wide ? h * .53 : h * .42, k = wide ? 1.12 : .8;
+    const A = wide ? { x: w * .27, y: h * .63 } : { x: w * .5, y: h * .4 }, B = wide ? { x: w * .73, y: h * .76 } : { x: w * .5, y: h * .84 };
+    const nest = [[-52, -8], [0, -14], [52, -8], [-34, 10], [18, 14], [62, 9]].map(([x, y]) => [A.x + (x - 4) * k, A.y + y * k]);
+    const plate = [[-62, 4], [0, 10], [62, 4], [-32, -30], [32, -30], [0, -66]].map(([x, y]) => [B.x + x * k, B.y + y * k]);
+    const knot = `<path d="M-26 -18L24 -26M-31 -7L31 -9" stroke="#f4e2b0" stroke-width="3" stroke-linecap="round"/><path d="M-2 -23C-16 -38 -20 -18 -2 -22C16 -40 20 -18 -2 -22M-2 -22L-9 -10M-2 -22L7 -11" fill="none" stroke="#fff1c9" stroke-width="2.6" stroke-linecap="round"/>`;
+    const wrapped = `<path d="M0 -54C6 -54 10 -50 14 -43L33 -9C37 -2 33 3 26 3H-26C-33 3 -37 -2 -33 -9L-14 -43C-10 -50 -6 -54 0 -54Z" fill="url(#eg-d3)"/><path d="M0 -54C6 -54 10 -50 14 -43L33 -9C37 -2 33 3 26 3H12C16 -14 10 -38 0 -54Z" fill="#23582c" opacity=".55"/><path d="M-3 -48Q-22 -22 -27 -1M-1 -48Q-10 -22 -12 1M1 -48Q6 -20 3 1" stroke="#a9cf7c" stroke-width="1.2" fill="none" opacity=".6"/><path d="M-10 -44Q-20 -28 -26 -16" stroke="#dff0b2" stroke-width="3" fill="none" stroke-linecap="round" opacity=".45"/>${knot}`;
+    const unwrapped = `<path d="M-46 0Q-58 -20 -50 -30Q-30 -20 -10 -2ZM46 0Q58 -20 50 -30Q30 -20 10 -2Z" fill="url(#eg-d3)"/><path d="M-38 4Q-20 -12 0 -10T38 4Q0 12 -38 4Z" fill="#3f7f3a"/><path d="M0 -47C5 -47 8 -44 11 -38L27 -8C30 -2 27 2 21 2H-21C-27 2 -30 -2 -27 -8L-11 -38C-8 -44 -5 -47 0 -47Z" fill="url(#eg-d4)"/><path d="M0 -47C5 -47 8 -44 11 -38L27 -8C30 -2 27 2 21 2H10C13 -12 8 -34 0 -47Z" fill="#d9ab5e" opacity=".5"/><g fill="#fffaf0" opacity=".85">${[[-4, -36], [3, -29], [-10, -25], [-2, -20], [-16, -11], [-7, -9], [2, -8], [-20, -3], [8, -17], [-11, -2]].map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="3" ry="1.7" transform="rotate(${i * 47} ${x} ${y})"/>`).join('')}</g><ellipse cx="-1" cy="-14" rx="6" ry="4.5" fill="#8e2a1e"/><ellipse cx="-2.5" cy="-15.5" rx="2" ry="1.2" fill="#d9705c"/>`;
+    const tile = Array.from({ length: Math.ceil(w / 34) + 1 }, (_, c) => Array.from({ length: Math.ceil(table / 34) }, (_, r) => `<rect x="${c * 34 + 1.5}" y="${table - (r + 1) * 34 + 1.5}" width="31" height="31" rx="3" fill="#fff" opacity="${(((c * 7 + r * 13) % 5) * .022 + .05).toFixed(3)}"/>`).join('')).join('');
+    const bands = [0, 1].map(r => `<path d="M-100 ${8 + r * 25}C-96 ${50 + r * 25} 96 ${50 + r * 25} 100 ${8 + r * 25}" fill="none" stroke="#a7702f" stroke-width="2.5" opacity=".7"/>`).join('');
+    s.back(`<defs>${eggLG('d1', '0 #2a8c84', '1 #17635d')}${eggLG('d2', '0 #c98f56', '1 #8f5a31')}${eggLG('d3', '0 #6fa84a', '1 #2f6b34')}${eggLG('d4', '0 #ffeec2', '1 #edc578')}${eggLG('d5', '0 #f0cd8c', '.5 #dcae66', '1 #b98443')}${eggLG('d6', '0 #ffffff', '1 #d5e3e3')}${eggLG('d7', '0 #a8dced', '.55 #e4f4ea', '1 #6fb9b4')}${eggRG('d8', '0 #000 .4', '1 #000 0')}<clipPath id="eg-dw"><rect x="-86" y="-62" width="172" height="124" rx="6"/></clipPath></defs>
+      <rect width="${w}" height="${table}" fill="url(#eg-d1)"/>${tile}
+      ${wide ? `<g transform="translate(${w * .73} ${h * .2})"><rect x="-94" y="-70" width="188" height="140" rx="10" fill="#7d4c28"/><g clip-path="url(#eg-dw)"><rect x="-86" y="-62" width="172" height="124" fill="url(#eg-d7)"/><path d="M-86 6Q-50 -34 -20 0Q14 -44 48 -4Q66 -18 86 0V20H-86Z" fill="#7dbda6"/><rect x="-86" y="16" width="172" height="50" fill="#4fa7a6"/><path d="M-86 30q11 -5 22 0t22 0 22 0 22 0 22 0 22 0 22 0 22 0M-86 48q11 -5 22 0t22 0 22 0 22 0 22 0 22 0 22 0 22 0" fill="none" stroke="#a5dad4" stroke-width="2"/><g class="egg-drift" style="animation-duration:16s"><g class="egg-bob"><path d="M-54 20Q-60 8 -70 8Q-62 0 -56 4Q-46 14 -36 16H36Q50 14 56 -2Q50 -8 58 -14Q72 -14 74 -4Q66 0 66 4Q60 26 40 28H-38Q-48 28 -54 20Z" fill="#d5372f"/><path d="M-36 19H40" stroke="#f3c863" stroke-width="2.5"/><circle cx="62" cy="-7" r="2" fill="#fff"/><path d="M56 -10q-6 -8 -2 -14M62 -14q0 -8 6 -10" stroke="#f3c863" stroke-width="2" fill="none" stroke-linecap="round"/>${[-28, -12, 4, 20].map(x => `<circle cx="${x}" cy="4" r="4" fill="#5a3220"/><path d="M${x - 5} 17q0 -10 5 -10t5 10z" fill="#ffe3a6"/><path d="M${x + 2} 8L${x - 9} 34" stroke="#7d4c28" stroke-width="2"/>`).join('')}</g></g></g><path d="M0 -62V62M-86 -6H86" stroke="#7d4c28" stroke-width="5"/><rect x="-102" y="66" width="204" height="10" rx="3" fill="#935d33"/></g>` : ''}
+      <rect y="${table}" width="${w}" height="${h - table}" fill="url(#eg-d2)"/><path d="M0 ${table + 3}H${w}" stroke="#e3b077" stroke-width="5"/><g stroke="#7a4825" stroke-width="1.5" opacity=".35" fill="none"><path d="M0 ${table + (h - table) * .34}H${w}M0 ${table + (h - table) * .68}H${w}M${w * .08} ${table + (h - table) * .15}q60 6 130 0M${w * .5} ${table + (h - table) * .5}q80 -6 150 2M${w * .2} ${table + (h - table) * .85}q70 6 160 0"/></g>
+      <ellipse cx="${A.x}" cy="${A.y + 62 * k}" rx="${124 * k}" ry="${26 * k}" fill="url(#eg-d8)"/><g transform="translate(${A.x} ${A.y}) scale(${k})"><ellipse rx="106" ry="37" fill="#8b5a26"/><ellipse rx="106" ry="37" fill="none" stroke="url(#eg-d5)" stroke-width="9"/><ellipse cy="4" rx="95" ry="29" fill="#6d4319"/><path d="M-84 -6H84M-92 4H92M-86 14H86M-66 23H66" stroke="#a9793d" stroke-width="3.5"/></g>
+      <g id="egg-in"></g>
+      <g transform="translate(${A.x} ${A.y}) scale(${k})" pointer-events="none"><path d="M-110.5 0C-108 50 108 50 110.5 0V52C108 100 -108 100 -110.5 52Z" transform="scale(1 .8)" fill="url(#eg-d5)"/>${bands}<path d="M-110.5 0C-108 40 108 40 110.5 0" fill="none" stroke="#f7dda5" stroke-width="4"/><path d="M-60 32v38M-20 38v40M20 38v40M60 32v38" stroke="#a7702f" stroke-width="1.5" opacity=".45"/></g>
+      <ellipse cx="${B.x}" cy="${B.y + 14 * k}" rx="${128 * k}" ry="${30 * k}" fill="url(#eg-d8)"/><g transform="translate(${B.x} ${B.y}) scale(${k})"><ellipse cy="6" rx="116" ry="33" fill="#b7cccd"/><ellipse rx="116" ry="32" fill="url(#eg-d6)"/><ellipse rx="106" ry="27.5" fill="none" stroke="#2f6fa3" stroke-width="3"/><ellipse rx="98" ry="24.5" fill="none" stroke="#2f6fa3" stroke-width="1" stroke-dasharray="7 5"/><ellipse cy="1" rx="80" ry="18.5" fill="#e6efef"/><ellipse id="egg-target" rx="116" ry="32" fill="none" stroke="#ffd76a" stroke-width="4" opacity="0"/></g><g id="egg-on"></g><g id="egg-top"></g>`);
+    const on = s.mem.on = s.mem.on || [], bare = s.mem.bare = s.mem.bare || [];       // dumplings on the plate, in order; the ones unwrapped
+    const G = [0, 1, 2, 3, 4, 5].map(i => { const g = s.add(`<rect x="-40" y="-58" width="80" height="66" fill="transparent"/><g class="egg-fb" style="transform-origin:50% 100%">${bare.includes(i) ? unwrapped : wrapped}</g>`, s.q('#egg-in')); g.dataset.i = i; g.style.cursor = 'grab'; return g; });
+    const at = nest.map(n => [...n]), put = (i, lift = 1, tilt = 0) => G[i].setAttribute('transform', `translate(${at[i][0].toFixed(1)} ${at[i][1].toFixed(1)}) rotate(${tilt}) scale(${(k * lift).toFixed(3)})`);
+    on.forEach((i, n) => { at[i] = [...plate[n]]; s.q('#egg-on').appendChild(G[i]); });
+    G.forEach((_, i) => put(i));
+    const hop = g => { if (!s.calm) g.children[1].animate([{ transform: 'scale(1.1,.86)' }, { transform: 'scale(.95,1.06)' }, { transform: 'none' }], { duration: 340 }); };
+    const over = p => ((p[0] - B.x) / (130 * k)) ** 2 + ((p[1] - 24 * k - (B.y - 30 * k)) / (74 * k)) ** 2 < 1;
+    let drag = null, moving = new Set();
+    const glide = (i, to, ms, arc, done) => { const [x, y] = at[i]; moving.add(i); s.tween(s.calm ? 1 : ms, t => { const e = eggOut(t); at[i] = [x + (to[0] - x) * e, y + (to[1] - y) * e - Math.sin(t * Math.PI) * arc]; put(i, 1.12 - .12 * t); }).then(() => { moving.delete(i); done(); hop(G[i]); }); };
+    const hint = () => on.length === 6 ? (bare.length === 6 ? 'All unwrapped. Happy Dragon Boat Festival!' : 'Dinner is served! Tap a dumpling to unwrap it.') : on.length ? `${on.length} of 6 on the plate.` : 'Drag the rice dumplings from the steamer to the plate.';
+    function serve(i, arc) {
+      const n = on.push(i) - 1; s.q('#egg-top').appendChild(G[i]);
+      glide(i, plate[n], arc ? 620 : 200, arc, () => {
+        const later = on.slice(n + 1).map(j => G[j]).find(g => g.parentNode.id === 'egg-on');
+        s.q('#egg-on').insertBefore(G[i], later || null); s.say(hint());
+        if (on.length === 6 && !moving.size) bits.burst(B.x, B.y - 60 * k, 34, 260, () => ({ color: eggPick(['#ffe28a', '#ffffff', '#a5f5cf']), size: eggRnd(.5, 1.4), life: eggRnd(.8, 1.5), g: 60, drag: 1.8 }));
+      });
+    }
+    function unwrap(i) {
+      if (on.length < 6 || moving.size) return s.say(on.length < 6 ? 'Serve them all first, then you can unwrap one.' : hint());
+      if (bare.includes(i)) { hop(G[i]); return; }
+      bare.push(i); G[i].children[1].innerHTML = unwrapped; hop(G[i]);
+      bits.burst(at[i][0], at[i][1] - 26 * k, 12, 110, () => ({ color: '#fff1c4', size: eggRnd(.5, 1.1), life: .8, g: -20, drag: 2 }));
+      s.say(bare.length === 6 ? hint() : bare.length === 1 ? 'Sticky rice with a red date inside. Unwrap another?' : `${bare.length} of 6 unwrapped.`);
+    }
+    s.down = (p, el) => {
+      const g = el.closest('[data-i]'); if (!g) return;
+      const i = +g.dataset.i; if (moving.has(i)) return;
+      if (on.includes(i)) return unwrap(i);
+      drag = { i, dx: at[i][0] - p.x, dy: at[i][1] - p.y, x: p.x }; s.q('#egg-top').appendChild(g); put(i, 1.12); s.box.style.cursor = 'grabbing';
+      s.q('#egg-target').setAttribute('opacity', .55);
+    };
+    s.move = p => { if (!drag) return; const { i } = drag, tilt = Math.max(-14, Math.min(14, (p.x - drag.x) * 1.6)); drag.x = p.x; at[i] = [Math.max(20, Math.min(w - 20, p.x + drag.dx)), Math.max(44, Math.min(h - 4, p.y + drag.dy))]; put(i, 1.12, tilt); s.q('#egg-target').setAttribute('opacity', over(at[i]) ? 1 : .55); };
+    s.up = () => {
+      if (!drag) return; const { i } = drag; drag = null; s.box.style.cursor = ''; s.q('#egg-target').setAttribute('opacity', 0);
+      if (over(at[i])) return serve(i, 0);
+      glide(i, nest[i], 380, 30, () => { const next = G.slice(i + 1).find(g => g.parentNode.id === 'egg-in'); s.q('#egg-in').insertBefore(G[i], next || null); });
+      s.say('Drop it on the plate.');
+    };
+    s.items = () => G.map((_, i) => ({ x: at[i][0], y: at[i][1] - 26 * k, label: `Rice dumpling ${i + 1}, ${on.includes(i) ? 'on the plate' : 'in the steamer'}`, go: () => on.includes(i) ? unwrap(i) : serve(i, 90) }));
+    // Steam rises while there is something left in the steamer
+    const puff = eggSprite(100, 1, q => { const g = q.createRadialGradient(0, 0, 0, 0, 0, 50); g.addColorStop(0, 'rgb(255 255 255 / .5)'); g.addColorStop(1, 'rgb(255 255 255 / 0)'); q.fillStyle = g; q.fillRect(-50, -50, 100, 100); });
+    let steam = [], next = 0;
+    s.frame = (dt, t) => {
+      next -= dt;
+      if (next < 0 && !s.calm) { next = on.length === 6 ? .5 : .14; steam.push({ x: A.x + eggRnd(-78, 78) * k, y: A.y - 8, age: 0, life: eggRnd(2.4, 3.8), ph: eggRnd(0, 6) }); }
+      steam = steam.filter(p => { p.age += dt; const u = p.age / p.life; if (u >= 1) return false; eggStamp(ctx, puff, p.x + Math.sin(t * 1.2 + p.ph) * 10 * u, p.y - u * 130 * k, { sx: (.3 + u * .8) * k, sy: (.4 + u) * k, a: Math.sin(u * Math.PI) * .5 }); return true; });
+      bits.draw(dt);
+    };
+    s.say(hint());
+  }
+};
+
+
+/* Qixi: join the stars across the Milky Way and magpies build a bridge for two people to meet. */
+EGGS.qixi = {
+  label: 'Eight stars across the Milky Way. Press Enter to connect the next star.',
+  swipe: true,
+  play(s) {
+    const { w, h, ctx } = s, bits = eggBits(s), rand = eggSeed(77), wide = w > 520, k = wide ? 1 : .78, N = 8;
+    const xa = w * (wide ? .2 : .2), xb = w - xa, ya = h * .7, rise = h * (wide ? .3 : .26);
+    const on = u => [xa + (xb - xa) * u, ya - Math.sin(u * Math.PI) * rise];
+    const stars = Array.from({ length: N }, (_, i) => { const [x, y] = on(i / (N - 1)); return [x, y + [0, -7, 6, -5, 5, -6, 7, 0][i]]; });
+    const cloud = (x, y, z, c, o = 1) => `<path transform="translate(${x} ${y}) scale(${z})" d="M-92 22C-116 22 -116 -6 -90 -8C-88 -34 -52 -42 -38 -22C-26 -48 20 -48 28 -18C50 -32 78 -16 72 4C96 4 96 22 78 22Z" fill="${c}" opacity="${o}"/>`;
+    let dust = '';
+    for (let i = 0; i < w * .55; i++) { const u = rand(), off = (rand() + rand() + rand() - 1.5) * h * .36; dust += `<circle cx="${(u * w * 1.1 - w * .05).toFixed(1)}" cy="${(h * .62 - u * h * .56 + off).toFixed(1)}" r="${(.3 + rand() * .9).toFixed(2)}" fill="${['#fff', '#ffdff2', '#cfe3ff'][Math.floor(rand() * 3)]}" opacity="${(.25 + rand() * .6).toFixed(2)}"/>`; }
+    // The weaver and the cowherd, about 70 tall, feet at (0, 0)
+    const weaver = `<path d="M-6 -46C-24 -40 -34 -20 -46 -24C-36 -12 -22 -16 -12 -30M6 -46C22 -42 26 -26 40 -30C32 -16 18 -18 10 -30" fill="none" stroke="#ffc2dc" stroke-width="3" stroke-linecap="round" opacity=".9"/><path d="M-7 -46C-10 -30 -20 -10 -23 0Q0 6 23 0C20 -10 10 -30 7 -46Z" fill="url(#eg-q3)"/><path d="M-3 -44C-5 -28 -9 -12 -10 2M4 -44C6 -28 10 -12 11 2" stroke="#fff" stroke-width="1.3" fill="none" opacity=".5"/><path d="M-9 -47Q0 -52 9 -47L10 -30Q0 -26 -10 -30Z" fill="#fff0f6"/><path d="M-10 -33Q0 -29 10 -33V-28Q0 -24 -10 -28Z" fill="#d9538f"/><path d="M8 -45C18 -40 22 -34 27 -36L25 -29C16 -28 11 -32 8 -36Z" fill="#ffd3e6"/><circle cy="-57" r="9" fill="#ffe3cf"/><path d="M-10 -55C-12 -70 12 -70 10 -55C8 -62 2 -64 -2 -63C-6 -62 -9 -60 -10 -55Z" fill="#2a1836"/><circle cx="-5" cy="-70" r="5" fill="#2a1836"/><circle cx="6" cy="-70" r="4.5" fill="#2a1836"/><circle cx="0" cy="-67" r="2.3" fill="#ff7eb0"/><path d="M9 -68l6 -3" stroke="#ffd76a" stroke-width="1.6" stroke-linecap="round"/><circle cx="3.5" cy="-56" r="1.1" fill="#2a1836"/><circle cx="-2.5" cy="-56" r="1.1" fill="#2a1836"/><circle cx="-5" cy="-53.5" r="1.8" fill="#ff9db3" opacity=".7"/><circle cx="6" cy="-53.5" r="1.8" fill="#ff9db3" opacity=".7"/>`;
+    const cowherd = `<path d="M-9 0V-12H-2V0ZM2 0V-12H9V0Z" fill="#3b3f63"/><path d="M-10 1h9v-3h-8zM1 1h9l-1 -3h-8z" fill="#241d33"/><path d="M-9 -47C-12 -34 -17 -18 -18 -9Q0 -4 18 -9C17 -18 12 -34 9 -47Z" fill="url(#eg-q4)"/><path d="M-9 -47Q0 -51 9 -47L2 -34ZM-13 -29Q0 -24 13 -29V-24Q0 -19 -13 -24Z" fill="#e8d9b8"/><path d="M-8 -45C-18 -40 -22 -34 -27 -36L-25 -29C-16 -28 -11 -32 -8 -36Z" fill="#4c86c6"/><circle cy="-57" r="9" fill="#f7d6bb"/><path d="M-10 -56C-12 -71 12 -71 10 -56C6 -63 -6 -63 -10 -56Z" fill="#2a1836"/><circle cy="-70" r="4.8" fill="#2a1836"/><path d="M-5 -67.5H5" stroke="#5fa0dd" stroke-width="2.5" stroke-linecap="round"/><circle cx="3" cy="-56" r="1.1" fill="#2a1836"/><circle cx="-3" cy="-56" r="1.1" fill="#2a1836"/><path d="M-2.5 -52q2.5 2 5 0" stroke="#a5624a" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+    const bird = `<path d="M-6 1L-31 7L-27 1L-33 -1L-7 -4Z" fill="#1c2b58"/><path d="M-27 1L-8 -2" stroke="#4fa3d9" stroke-width="1.5"/><path d="M-10 -1C-6 -10 8 -12 14 -5C18 0 8 8 -2 7C-7 6 -10 3 -10 -1Z" fill="#141a33"/><path d="M0 7C8 7 14 2 13 -2C8 3 2 2 -5 5C-4 6 -2 7 0 7Z" fill="#f4f6ff"/><circle cx="14" cy="-8" r="5.5" fill="#141a33"/><path d="M18.5 -9L25 -7L18.5 -5.5Z" fill="#3a3f55"/><circle cx="15.5" cy="-9" r="1.1" fill="#fff"/><g class="egg-flap"><path d="M-7 -3C-12 -18 -4 -26 2 -28C8 -20 8 -8 5 -2Z" fill="#23407d"/><path d="M-3 -6C-6 -16 -1 -21 2 -23C5 -16 5 -9 3 -5Z" fill="#f4f6ff" opacity=".85"/></g>`;
+    s.back(`<defs>${eggLG('q1', '0 #120c33', '.5 #2f1f63', '1 #7a4590')}${eggRG('q2', '0 #d9b4ff .42', '.5 #a98bff .16', '1 #a98bff 0')}${eggLG('q3', '0 #ff9cc6', '1 #e0629b')}${eggLG('q4', '0 #5fa0dd', '1 #2f62a8')}${eggLG('q5', '0 #f3d9f7', '1 #b893d8')}${eggRG('q6', '0 #fff', '.18 #fff3c4 .95', '.45 #ffd98a .35', '1 #ffd98a 0')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-q1)"/><ellipse cx="${w * .5}" cy="${h * .34}" rx="${Math.hypot(w, h) * .6}" ry="${h * .27}" transform="rotate(${-Math.atan2(h * .56, w) * 57.3} ${w * .5} ${h * .34})" fill="url(#eg-q2)"/>${dust}${eggStars(s, w / 14, h * .8, 77)}
+      <g transform="translate(${w * .88} ${h * .16})"><path d="M8 -19A20 20 0 1 0 19 9A16 16 0 0 1 8 -19Z" fill="#fff0c9"/></g>
+      ${cloud(w * .5, h * .97, 1.9, '#8d62b5', .55)}${cloud(w * .3, h * 1.03, 1.7, '#a67cc9', .6)}${cloud(w * .72, h * 1.03, 1.8, '#a67cc9', .6)}
+      <g id="egg-lines" fill="none" stroke-linecap="round"></g><g id="egg-birds"></g>
+      <g id="egg-people"><g id="egg-a">${cowherd}</g><g id="egg-b">${weaver}</g></g>
+      ${cloud(xa - 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(xb + 34 * k, ya + 34, 1.05 * k, 'url(#eg-q5)')}${cloud(w * .04, h * .97, 1.2, 'url(#eg-q5)', .9)}${cloud(w * .97, h * .98, 1.2, 'url(#eg-q5)', .9)}
+      <g id="egg-dots">${stars.map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="glow" r="26" fill="url(#eg-q6)" opacity=".55"/><path d="M0 -8Q1.3 -1.3 8 0Q1.3 1.3 0 8Q-1.3 1.3 -8 0Q-1.3 -1.3 0 -8Z" fill="#fff8e0"/></g>`).join('')}</g>`);
+    const people = (ua, ub) => [['a', ua, -14], ['b', ub, 14]].forEach(([id, u, off]) => { const [x, y] = on(u), side = u < .02 || u > .98; s.q('#egg-' + id).setAttribute('transform', `translate(${x + (side ? off * 2.7 * k : 0)} ${y + (side ? 18 * k : -7)}) scale(${1.08 * k})`); });
+    people(0, 1);
+    const mem = s.mem; mem.n = mem.n || 0;                       // how many stars are connected
+    let line = null, finished = false, flock = [];
+    const dots = [...s.q('#egg-dots').children], lines = s.q('#egg-lines');
+    const mark = () => dots.forEach((d, i) => d.firstChild.setAttribute('opacity', i < mem.n ? 1 : .5));
+    function perch(seg, quick) {                 // three magpies settle along one stretch of the bridge
+      for (let j = 0; j < (wide ? 3 : 2); j++) {
+        const u = (seg + (j + .5) / (wide ? 3 : 2)) / (N - 1), [x, y] = on(u), left = rand() < .5, g = s.add(bird, s.q('#egg-birds')), sx = left ? -60 : w + 60, sy = eggRnd(.05, .5) * h, z = (wide ? .92 : .74);
+        const face = left ? 1 : -1, b = { g, x, y: y + 5, ph: rand() * 6, z, face, done: false }; flock.push(b);
+        const land = () => { b.done = true; const wing = g.querySelector('.egg-flap'); wing.style.animation = 'none'; wing.setAttribute('transform', 'translate(-3 -5) rotate(-52) scale(.8)'); };
+        if (quick || s.calm) { land(); continue; }
+        s.tween(1000 + j * 190, t => { const e = eggOut(t); g.setAttribute('transform', `translate(${sx + (x - sx) * e} ${sy + (b.y - sy) * e - Math.sin(t * Math.PI) * 46}) scale(${face * z} ${z}) rotate(${-14 * (1 - t)})`); }).then(land);
+      }
+    }
+    const segment = i => { const [a, b] = [stars[i - 1], stars[i]]; lines.insertAdjacentHTML('beforeend', `<path d="M${a}L${b}" stroke="#ffd98a" stroke-width="7" opacity=".28"/><path d="M${a}L${b}" stroke="#fff3cf" stroke-width="2.2"/>`); };
+    function join(i) {
+      if (finished || i !== mem.n) return false;
+      mem.n++; mark(); const [x, y] = stars[i];
+      bits.burst(x, y, 14, 130, () => ({ color: eggPick(['#fff0b8', '#ffc4e0']), size: eggRnd(.5, 1.2), life: eggRnd(.5, .9), g: 0, drag: 2.5 }));
+      if (i) { segment(i); perch(i - 1); }
+      if (mem.n === N) meet(); else s.say(mem.n === 1 ? 'Now draw a line to the next star.' : `${mem.n} of ${N} stars joined. The magpies are coming.`);
+      return true;
+    }
+    function meet(quick) {
+      finished = true; line = null;
+      const apart = wide ? .044 : .07;
+      if (quick) { people(.5 - apart, .5 + apart); return; }
+      s.say('The bridge is ready…');
+      s.after(1300, () => s.tween(s.calm ? 1 : 3000, t => { const e = eggIO(t) * (.5 - apart), step = s.calm ? 0 : Math.abs(Math.sin(t * 34)) * 2.5 * (t < 1 ? 1 : 0); people(e, 1 - e); s.q('#egg-people').setAttribute('transform', `translate(0 ${-step})`); }).then(() => {
+        const [x, y] = on(.5); s.say('Together again. Happy Qixi Festival!');
+        bits.burst(x, y - 60 * k, s.calm ? 20 : 56, 300, i => ({ color: ['#ff9cc6', '#ffd98a', '#ffffff'][i % 3], size: eggRnd(.6, 1.6), life: eggRnd(1, 2), g: 40, drag: 1.6 }));
+        for (let i = 0; i < (s.calm ? 4 : 16); i++) s.after(i * 130, () => bits.add({ x: x + eggRnd(-34, 34), y: y - 70 * k, vx: eggRnd(-30, 30), vy: eggRnd(-70, -36), sprite: love, size: eggRnd(.5, 1.1), life: 2.6, g: -6, drag: .4, rot: eggRnd(-.3, .3), spin: 0 }));
+      }));
+    }
+    const love = eggSprite(34, s.dpr, q => { q.scale(12, 12); const g = q.createLinearGradient(0, -1, 0, 1); g.addColorStop(0, '#ff9cc6'); g.addColorStop(1, '#e0457f'); q.fillStyle = g; q.fill(new Path2D(EGG_HEART)); });
+    const near = p => mem.n < N && Math.hypot(stars[mem.n][0] - p.x, stars[mem.n][1] - p.y) < (wide ? 34 : 30);
+    s.down = p => {
+      if (finished) { bits.burst(p.x, p.y, 10, 110, () => ({ color: '#ffd9ee', size: eggRnd(.5, 1), life: .8, g: 0, drag: 2 })); return; }
+      if (near(p)) join(mem.n); else if (!mem.n || !stars.some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 34)) s.say(mem.n ? 'Look for the star that is pulsing.' : 'Start with the pulsing star on the left.');
+      if (mem.n && !finished) line = p;
+    };
+    s.move = p => { if (!line) return; line = p; if (near(p)) join(mem.n); if (finished) line = null; };
+    s.up = () => { line = null; };
+    s.key = () => { if (!join(mem.n)) s.say('Together again. Happy Qixi Festival!'); };
+    s.frame = (dt, t) => {
+      flock.forEach(b => { if (b.done) b.g.setAttribute('transform', `translate(${b.x} ${b.y + (s.calm ? 0 : Math.sin(t * 1.6 + b.ph) * 1.5)}) scale(${b.face * b.z} ${b.z})`); });
+      if (!finished && mem.n < N) {              // a ring pulses around the next star
+        const [x, y] = stars[mem.n], u = s.calm ? .4 : (t * .8) % 1;
+        ctx.strokeStyle = '#fff0b8'; ctx.lineWidth = 2; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.arc(x, y, 9 + u * 19, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1;
+        if (line && mem.n) { const [a, b] = stars[mem.n - 1]; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgb(255 217 138 / .3)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(line.x, line.y); ctx.stroke(); ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 2.2; ctx.stroke(); }
+      }
+      if (!s.calm && Math.random() < dt * .25) bits.add({ x: eggRnd(w * .2, w), y: eggRnd(0, h * .2), vx: -340, vy: 150, color: '#ffffff', size: 1, life: .7, g: 0, drag: .2 });
+      bits.draw(dt);
+    };
+    for (let i = 1; i < mem.n; i++) { segment(i); perch(i - 1, true); }
+    mark(); if (mem.n === N) meet(true);
+    s.say(finished ? 'Together again. Happy Qixi Festival!' : 'Join the stars to build a bridge. Start with the pulsing one.');
+  }
+};
+
+/* Mid-Autumn Festival: swipe to slice a mooncake in two and see its filling. Six fillings to find. */
+EGGS.midautumn = {
+  label: 'A mooncake on a tray. Press Enter to slice it, and again for the next mooncake.',
+  swipe: true,
+  play(s) {
+    const { w, h, ctx, dpr } = s, bits = eggBits(s), rand = eggSeed(815), wide = w > 520, R = wide ? 116 : 88, K = .6, H = R * .46, cx = w / 2, cy = h * .56;
+    const fillings = [
+      { name: 'Lotus seed paste with a salted egg yolk', a: '#c98d3c', b: '#a3661f', yolks: [0], bits: 0 },
+      { name: 'Red bean paste', a: '#7a2c22', b: '#4f1713', yolks: [], bits: ['#92402f', '#3b100d'] },
+      { name: 'Five nuts and seeds', a: '#b98447', b: '#8a5a28', yolks: [], bits: ['#f6e3bd', '#6f9a3e', '#e8b56a', '#5a3216', '#fff4dc'] },
+      { name: 'Green tea with a red bean centre', a: '#94ad4c', b: '#667f2c', yolks: [0], core: ['#8a3427', '#4f1713'], bits: ['#b3c76d'] },
+      { name: 'Taro paste with a salted egg yolk', a: '#a884c4', b: '#79559a', yolks: [0], bits: ['#c9addd'] },
+      { name: 'Double egg yolk, the lucky one', a: '#cf9743', b: '#a86c24', yolks: [-.42, .42], bits: 0 }];
+    const mem = s.mem; mem.order = mem.order || [...fillings.keys()].sort(() => Math.random() - .5); mem.seen = mem.seen || 0;
+    const flower = (x, y, z) => `<g transform="translate(${x} ${y}) scale(${z})">${[0, 90, 180, 270].map(r => `<ellipse cy="-4" rx="3" ry="4.5" transform="rotate(${r + 45})" fill="#ffc94f"/>`).join('')}<circle r="1.8" fill="#e8892a"/></g>`;
+    const sprig = (x, y, z, r) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${z})"><path d="M-70 10Q-20 -10 60 0" stroke="#6b4a2a" stroke-width="3" fill="none" stroke-linecap="round"/>${[[-48, 0, -40], [-20, -6, 30], [14, -6, -35], [40, -2, 28], [60, 0, -4]].map(([a, b, c]) => `<path transform="translate(${a} ${b}) rotate(${c})" d="M0 0C10 -14 32 -14 44 0C32 12 10 12 0 0Z" fill="#4f7d43"/><path transform="translate(${a} ${b}) rotate(${c})" d="M2 0H40" stroke="#86ad6b" stroke-width="1.2"/>`).join('')}${[[-34, -8], [-28, 6], [-4, -14], [4, 4], [26, -13], [30, 6], [48, -10], [-10, 5]].map(([a, b]) => flower(a, b, 1)).join('')}</g>`;
+    const cup = (x, y, z) => `<g transform="translate(${x} ${y}) scale(${z})"><ellipse cy="27" rx="42" ry="13" fill="#2b130a" opacity=".35"/><path d="M-32 -8C-32 20 -18 28 0 28S32 20 32 -8Z" fill="url(#eg-m4)"/><ellipse cy="-8" rx="32" ry="11" fill="#dfeceb"/><ellipse cy="-6" rx="27" ry="8" fill="#b9772c"/><ellipse cx="-8" cy="-8" rx="10" ry="2.5" fill="#e6ac5c" opacity=".7"/><path d="M-30 4Q0 20 30 4" fill="none" stroke="#2f6fa3" stroke-width="2"/><path d="M-9 14q9 -8 18 0" fill="none" stroke="#2f6fa3" stroke-width="1.6"/></g>`;
+    let grain = '';
+    for (let i = 0; i < 15; i++) { const y = rand() * h, x = rand() * w; grain += `M${x.toFixed(0)} ${y.toFixed(0)}q${40 + rand() * 60 | 0} ${rand() * 12 - 6 | 0} ${120 + rand() * 90 | 0} 0`; }
+    s.back(`<defs>${eggLG('m1', '0 #5a2f1c', '1 #7c4527')}<radialGradient id="eg-m2" cx=".5" cy=".42" r=".7"><stop offset="0" stop-color="#ffd79a" stop-opacity=".5"/><stop offset="1" stop-color="#1c0a05" stop-opacity=".45"/></radialGradient>${eggLG('m3', '0 #2c7a74', '1 #12504c')}${eggLG('m4', '0 #ffffff', '1 #c3d6d8')}${eggRG('m5', '0 #1c0a05 .5', '.7 #1c0a05 .3', '1 #1c0a05 0')}</defs>
+      <rect width="${w}" height="${h}" fill="url(#eg-m1)"/><path d="${Array.from({ length: 5 }, (_, i) => `M0 ${(i + 1) * h / 5.5}H${w}`).join('')}" stroke="#3c1c0f" stroke-width="2.5" opacity=".55"/><path d="${grain}" stroke="#a5683f" stroke-width="1.5" fill="none" opacity=".45"/><rect width="${w}" height="${h}" fill="url(#eg-m2)"/>
+      <ellipse cx="${cx}" cy="${cy + 26}" rx="${Math.min(w * .52, 350)}" ry="${wide ? 142 : 116}" fill="url(#eg-m5)"/>
+      <g transform="translate(${cx} ${cy + 12})">${[[1, '#0d3f3c', 8], [1, 'url(#eg-m3)', 0]].map(([z, c, dy]) => `<ellipse cy="${dy}" rx="${Math.min(w * .47, 318)}" ry="${wide ? 124 : 102}" fill="${c}"/>`).join('')}<ellipse rx="${Math.min(w * .47, 318) - 9}" ry="${(wide ? 124 : 102) - 6}" fill="none" stroke="#e0b65c" stroke-width="2.5"/><ellipse rx="${Math.min(w * .47, 318) - 20}" ry="${(wide ? 124 : 102) - 13}" fill="none" stroke="#e0b65c" stroke-width="1" stroke-dasharray="3 6" opacity=".8"/></g>
+      ${wide ? cup(w * .1, h * .24, 1.15) + cup(w * .9, h * .8, 1) + sprig(w * .86, h * .17, 1.05, 12) + sprig(w * .1, h * .86, 1, -14) : cup(w * .15, h * .13, .85) + sprig(w * .78, h * .11, .85, 10)}
+      ${[[.33, .1], [.62, .07], [.25, .94], [.7, .95], [.55, .97]].map(([x, y]) => flower(w * x, h * y, 1.1)).join('')}`);
+    // The top of the cake: a pressed flower pattern, drawn once and then tilted with the cake
+    const lobe = a => .955 + .045 * Math.abs(Math.sin(a * 8));
+    const T = 640, topTex = document.createElement('canvas'); topTex.width = topTex.height = T;
+    (q => {
+      q.translate(T / 2, T / 2); const u = T / 2;
+      const g = q.createRadialGradient(-u * .3, -u * .4, u * .1, 0, 0, u * 1.05); g.addColorStop(0, '#f0b45c'); g.addColorStop(.6, '#d98d36'); g.addColorStop(1, '#a85a1c');
+      q.fillStyle = g; q.fillRect(-u, -u, T, T);
+      const relief = (draw, lw) => { q.lineWidth = lw; q.lineCap = 'round'; q.lineJoin = 'round'; [[2.5, 3, 'rgb(110 50 10 / .6)'], [-1.5, -2, 'rgb(255 226 160 / .75)'], [0, 0, '#c67a2b']].forEach(([x, y, c]) => { q.save(); q.translate(x, y); q.strokeStyle = c; q.beginPath(); draw(); q.stroke(); q.restore(); }); };
+      const ring = r => () => { q.moveTo(u * r, 0); q.arc(0, 0, u * r, 0, 6.2832); };
+      relief(ring(.87), 9); relief(ring(.4), 7);
+      for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832; relief(() => { q.moveTo(Math.cos(a) * u * .795, Math.sin(a) * u * .795); q.lineTo(Math.cos(a + .06) * u * .835, Math.sin(a + .06) * u * .835); }, 6); }
+      for (let i = 0; i < 8; i++) { q.save(); q.rotate(i * Math.PI / 4); relief(() => { q.moveTo(0, -u * .44); q.bezierCurveTo(-u * .2, -u * .5, -u * .17, -u * .7, 0, -u * .74); q.bezierCurveTo(u * .17, -u * .7, u * .2, -u * .5, 0, -u * .44); q.moveTo(0, -u * .51); q.lineTo(0, -u * .64); }, 8); q.restore(); }
+      for (let i = 0; i < 6; i++) { q.save(); q.rotate(i * Math.PI / 3); relief(() => { q.moveTo(0, -u * .1); q.bezierCurveTo(-u * .14, -u * .16, -u * .1, -u * .31, 0, -u * .32); q.bezierCurveTo(u * .1, -u * .31, u * .14, -u * .16, 0, -u * .1); }, 8); q.restore(); }
+      relief(ring(.055), 9);
+      q.globalAlpha = .5; for (let i = 0; i < 500; i++) { const a = rand() * 6.3, r = Math.sqrt(rand()) * u; q.fillStyle = rand() < .5 ? '#ffe0a0' : '#8f4a14'; q.globalAlpha = .1 + rand() * .18; q.beginPath(); q.arc(Math.cos(a) * r, Math.sin(a) * r, .8 + rand() * 2, 0, 7); q.fill(); }
+      q.globalAlpha = 1; q.globalCompositeOperation = 'soft-light'; const l = q.createLinearGradient(-u, -u, u, u); l.addColorStop(0, 'rgb(255 255 255 / .6)'); l.addColorStop(1, 'rgb(60 20 0 / .5)'); q.fillStyle = l; q.fillRect(-u, -u, T, T);
+    })(topTex.getContext('2d'));
+    // The cut face for each filling, also drawn once: crust all round, paste, seeds and yolks
+    const faces = {};
+    const faceTex = i => faces[i] || (faces[i] = (() => {
+      const c = document.createElement('canvas'), W = 640, V = Math.round(W * H / (2 * R)), q = c.getContext('2d'), f = fillings[i], r = eggSeed(i * 77 + 5); c.width = W; c.height = V;
+      const cg = q.createLinearGradient(0, 0, 0, V); cg.addColorStop(0, '#d18a38'); cg.addColorStop(.2, '#e9b469'); cg.addColorStop(1, '#a8601f'); q.fillStyle = cg; q.fillRect(0, 0, W, V);
+      const m = 13; q.beginPath(); q.roundRect(m, m, W - 2 * m, V - 2 * m, 22); q.save(); q.clip();
+      const g = q.createLinearGradient(0, 0, 0, V); g.addColorStop(0, f.a); g.addColorStop(1, f.b); q.fillStyle = g; q.fillRect(0, 0, W, V);
+      for (let n = 0; n < 900; n++) { q.fillStyle = r() < .5 ? 'rgb(255 255 255 / .09)' : 'rgb(40 10 0 / .1)'; q.beginPath(); q.arc(r() * W, r() * V, 1 + r() * 2.5, 0, 7); q.fill(); }
+      if (f.bits) for (let n = 0; n < (f.bits.length > 2 ? 95 : 46); n++) { q.save(); q.translate(m + r() * (W - 2 * m), m + r() * (V - 2 * m)); q.rotate(r() * 6); q.fillStyle = f.bits[Math.floor(r() * f.bits.length)]; q.beginPath(); q.ellipse(0, 0, 6 + r() * (f.bits.length > 2 ? 10 : 5), 4 + r() * 4, 0, 0, 7); q.fill(); q.fillStyle = 'rgb(255 255 255 / .25)'; q.beginPath(); q.ellipse(-2, -2, 3, 1.5, 0, 0, 7); q.fill(); q.restore(); }
+      f.yolks.forEach(x => { const X = W / 2 + x * W / 2, rr = V * .33, [a, b] = f.core || ['#ffb52e', '#e8701a'], y = q.createRadialGradient(X - rr * .3, V / 2 - rr * .3, 2, X, V / 2, rr); y.addColorStop(0, a); y.addColorStop(1, b); q.fillStyle = 'rgb(60 20 0 / .28)'; q.beginPath(); q.arc(X, V / 2 + 2, rr + 4, 0, 7); q.fill(); q.fillStyle = y; q.beginPath(); q.arc(X, V / 2, rr, 0, 7); q.fill(); for (let n = 0; n < 60; n++) { const A = r() * 6.3, d = Math.sqrt(r()) * rr * .9; q.fillStyle = r() < .6 ? 'rgb(255 225 140 / .35)' : 'rgb(170 60 0 / .25)'; q.beginPath(); q.arc(X + Math.cos(A) * d, V / 2 + Math.sin(A) * d, 1 + r() * 2.5, 0, 7); q.fill(); } });
+      q.restore(); q.strokeStyle = 'rgb(90 40 8 / .35)'; q.lineWidth = 3; q.beginPath(); q.roundRect(m, m, W - 2 * m, V - 2 * m, 22); q.stroke();
+      return c;
+    })());
+    /* Half a mooncake in 3D, seen from above at an angle. `phi` turns it around its cut edge, `off` is the
+       direction of the cut on the whole cake (so the pattern lines up), `z` is the size. */
+    function half(x, y, phi, off, z, face, whole) {
+      const c = Math.cos(phi), n = Math.sin(phi), r = R * z, t = H * z, M = 56, P = [];
+      for (let i = 0; i <= M; i++) { const a = i / M * Math.PI, q = r * lobe(a + off), X = Math.cos(a) * q, Y = Math.sin(a) * q; P.push([x + X * c - Y * n, y + (X * n + Y * c) * K, Math.sin(a + phi), Math.cos(a + phi), Math.abs(Math.sin((a + off) * 8))]); }
+      ctx.save(); ctx.lineJoin = 'round';
+      for (let i = 0; i < M; i++) {              // the scalloped side, lit from the upper left
+        const [p, q] = [P[i], P[i + 1]]; if ((p[2] + q[2]) / 2 <= 0) continue;
+        const l = .5 - p[3] * .3 + p[4] * .24 - p[2] * .06, col = m => `rgb(${m(120, 236)} ${m(60, 160)} ${m(18, 78)})`, mix = (a, b) => Math.round(a + (b - a) * Math.max(0, Math.min(1, l)));
+        ctx.fillStyle = ctx.strokeStyle = col(mix); ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.lineTo(q[0], q[1] - t); ctx.lineTo(p[0], p[1] - t); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      if (c < -.02 && face) {                    // the cut side faces us
+        ctx.save(); ctx.transform(c, n * K, 0, -1, x, y); const e = r * lobe(off); ctx.scale(1, -1); ctx.drawImage(face, -e, -t, e * 2, t); ctx.restore();
+      }
+      ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - t) : ctx.moveTo(p[0], p[1] - t));
+      if (whole) [P[M], P[0]].forEach(p => ctx.lineTo(p[0] + n * 2, p[1] - t - c * 2)); else ctx.closePath();   // overlap a little, so an uncut cake shows no seam
+      ctx.save(); ctx.clip();
+      ctx.transform(c, n * K, -n, c * K, x, y - t); ctx.rotate(-off); ctx.drawImage(topTex, -r, -r, 2 * r, 2 * r); ctx.restore();
+      ctx.strokeStyle = 'rgb(255 222 158 / .55)'; ctx.lineWidth = 1.4; ctx.beginPath(); P.forEach((p, i) => i ? ctx.lineTo(p[0], p[1] - t) : ctx.moveTo(p[0], p[1] - t)); if (!whole) ctx.closePath(); ctx.stroke(); ctx.restore();
+    }
+    const shadow = (x, y, rx, a) => { ctx.save(); ctx.translate(x, y); ctx.scale(1, K * .92); const g = ctx.createRadialGradient(0, 0, rx * .5, 0, 0, rx * 1.12); g.addColorStop(0, `rgb(5 25 22 / ${a})`); g.addColorStop(1, 'rgb(5 25 22 / 0)'); ctx.fillStyle = g; ctx.fillRect(-rx * 1.2, -rx * 1.2, rx * 2.4, rx * 2.4); ctx.restore(); };
+    // state: 'in' (sliding onto the tray), 'whole', 'cutting', 'open', 'out'
+    let state = 'whole', cut = .3, prog = 0, slide = 0, trail = [], start = null, slash = null, cake = 0;   // cake: the filling on the tray
+    const cleanA = a => ((a % Math.PI) + Math.PI) % Math.PI;
+    const hint = 'Swipe across the mooncake to slice it.';
+    function slice(a) {
+      state = 'cutting'; cut = Math.max(.02, cleanA(a)); prog = 0; cake = mem.order[mem.seen % 6];
+      const f = fillings[cake], d = [Math.cos(cut), Math.sin(cut) * K], L = R * 1.5;
+      slash = { x1: cx - d[0] * L, y1: cy - H / 2 - d[1] * L, x2: cx + d[0] * L, y2: cy - H / 2 + d[1] * L, age: 0 };
+      for (let i = 0; i < (s.calm ? 6 : 26); i++) { const u = eggRnd(-1, 1); bits.add({ x: cx + d[0] * R * u, y: cy - H + d[1] * R * u, vx: eggRnd(-90, 90), vy: eggRnd(-170, -30), sprite: crumb, size: eggRnd(.4, 1.1), life: eggRnd(.5, .9), g: 620 }); }
+      s.tween(s.calm ? 1 : 1500, t => { prog = t; }).then(() => {
+        state = 'open'; mem.seen++;
+        s.say(mem.seen < 6 ? `${f.name}. ${mem.seen} of 6 fillings found. Tap for another.` : mem.seen === 6 ? `${f.name}. You’ve found all six. Happy Mid-Autumn Festival!` : `${f.name}. Tap for another.`);
+        bits.burst(cx, cy - H, mem.seen === 6 ? 60 : 16, mem.seen === 6 ? 330 : 180, () => ({ color: eggPick(['#ffe09a', '#fff4d0', '#ffc04d']), size: eggRnd(.5, 1.3), life: eggRnd(.8, 1.5), g: 30, drag: 1.8 }));
+      });
+    }
+    function another() {
+      state = 'out';
+      s.tween(s.calm ? 1 : 380, t => { slide = -t * t; }).then(() => { state = 'in'; prog = 0; return s.tween(s.calm ? 1 : 650, t => { slide = 1 - eggBack(t); }); }).then(() => { slide = 0; state = 'whole'; s.say(hint); });
+    }
+    const crumb = eggSprite(12, dpr, q => { q.fillStyle = '#d99a4a'; q.beginPath(); q.moveTo(-3, 2); q.lineTo(0, -3); q.lineTo(4, 0); q.lineTo(1, 3); q.fill(); });
+    const onCake = p => ((p.x - cx) / (R * 1.08)) ** 2 + ((p.y - (cy - H / 2)) / (R * K + H * .7)) ** 2 < 1;
+    s.down = p => { start = p; trail = [{ ...p, age: 0 }]; };
+    s.move = p => { if (!start) return; trail.push({ ...p, age: 0 }); };
+    s.up = p => {
+      if (!start) return; const a = start, far = Math.hypot(p.x - a.x, p.y - a.y); start = null;
+      if (state === 'open') return another();
+      if (state !== 'whole') return;
+      if (far < 24) return onCake(p) ? slice(eggRnd(.25, 1.1)) : s.say(hint);
+      const near = Array.from({ length: 21 }, (_, i) => ({ x: a.x + (p.x - a.x) * i / 20, y: a.y + (p.y - a.y) * i / 20 })).some(onCake);
+      if (near) slice(Math.atan2((p.y - a.y) / K, p.x - a.x)); else s.say(hint);
+    };
+    s.key = () => { if (state === 'open') another(); else if (state === 'whole') slice(eggRnd(.2, 2.9)); };
+    s.frame = dt => {
+      const dx = slide * -w * .9, open = state === 'cutting' || state === 'open' || state === 'out';
+      if (!open) { shadow(cx + dx, cy + 7, R, .6); half(cx + dx, cy, cut, cut, 1, null, true); half(cx + dx, cy, cut + Math.PI, cut + Math.PI, 1, null, true); }
+      else {
+        const t = state === 'cutting' ? prog : 1, apart = eggOut(Math.min(1, t / .28)), e = eggIO(Math.max(0, Math.min(1, (t - .26) / .74))), lean = wide ? .34 : .3, size = 1 - (wide ? .06 : .2) * e, side = R * (wide ? 1.12 : .87);
+        const face = faceTex(cake);
+        const parts = [[cut, Math.PI + lean, -1], [cut + Math.PI, Math.PI - lean, 1]].map(([from, to, d]) => {
+          if (from - to > Math.PI) to += 2 * Math.PI; if (to - from > Math.PI) to -= 2 * Math.PI;
+          const phi = from + (to - from) * e, ox = -Math.sin(from) * 13 * apart, oy = Math.cos(from) * 13 * apart * K;
+          return { x: cx + dx + ox * (1 - e) + d * side * e, y: cy + oy * (1 - e) + (R * K * .42) * e - Math.sin(e * Math.PI) * 22, phi, off: from, lift: Math.sin(e * Math.PI) };
+        });
+        // The one further back is drawn first (its middle is higher on the screen)
+        parts.map(p => ({ ...p, depth: p.y + Math.cos(p.phi) * R * K * .4 })).sort((a, b) => a.depth - b.depth).forEach(p => { shadow(p.x - Math.sin(p.phi) * R * .4 * size, p.y + 6 + p.lift * 20 + Math.cos(p.phi) * R * K * .4 * size, R * .74 * size, .55 - p.lift * .2); half(p.x, p.y, p.phi, p.off, size, face); });
+      }
+      if (slash && (slash.age += dt) < .32) {     // the flash of the knife
+        const u = slash.age / .32, e = eggOut(Math.min(1, u * 1.7)), g = ctx.createLinearGradient(slash.x1, slash.y1, slash.x2, slash.y2); g.addColorStop(0, 'rgb(255 255 255 / 0)'); g.addColorStop(.5, '#fff'); g.addColorStop(1, 'rgb(255 255 255 / 0)');
+        ctx.save(); ctx.globalAlpha = 1 - u; ctx.strokeStyle = g; ctx.lineWidth = 6 * (1 - u) + 1; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(slash.x1, slash.y1); ctx.lineTo(slash.x1 + (slash.x2 - slash.x1) * e, slash.y1 + (slash.y2 - slash.y1) * e); ctx.stroke(); ctx.restore();
+      }
+      trail = trail.filter(p => (p.age += dt) < .22);
+      if (state === 'whole') { ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#fff'; for (let i = 1; i < trail.length; i++) { const v = 1 - trail[i].age / .22; ctx.globalAlpha = v * .85; ctx.lineWidth = 5 * v; ctx.beginPath(); ctx.moveTo(trail[i - 1].x, trail[i - 1].y); ctx.lineTo(trail[i].x, trail[i].y); ctx.stroke(); } ctx.restore(); }
+      bits.draw(dt);
+    };
+    s.say(hint);
   }
 };
 
