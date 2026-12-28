@@ -638,14 +638,15 @@ function exportDecks(list) {
   downloadTxt(list.length === decks.length ? 'jimnote-all-decks.txt' : 'jimnote-decks.txt', parts.join('\n\n\n') + '\n');
 }
 
-// Export picker: tick the decks to export (grouped by folder), then download
-function openExport() {
+// Deck picker pop-up: tick decks (grouped by folder), then press the button. onOk gets the ticked decks.
+// picked: deck ids ticked at the start; note(d): extra text beside a deck's card count
+function openDeckPicker({ title, text, ok, picked = [], note = () => '', onOk }) {
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
   const row = d => `<label class="flex items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 cursor-pointer">
-      <input type="checkbox" data-xd="${d.id}" data-xin="${d.folderId || ''}" class="accent-teal-700 w-4 h-4 shrink-0">
+      <input type="checkbox" data-xd="${d.id}" data-xin="${d.folderId || ''}" ${picked.includes(d.id) ? 'checked' : ''} class="accent-teal-700 w-4 h-4 shrink-0">
       <span class="flex-1 min-w-0 truncate">${esc(d.title)}</span>
-      <span class="text-xs opacity-60 shrink-0">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></label>`;
+      <span class="text-xs opacity-60 shrink-0">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${note(d)}</span></label>`;
   const byTitle = (a, b) => a.title.localeCompare(b.title);
   // A folder heading gets its own tick box that ticks/unticks every deck in it
   const group = (label, ds, fid) => !ds.length ? '' : `<div>${fid
@@ -657,9 +658,9 @@ function openExport() {
     group(folders.length ? 'No folder' : 'Decks', decks.filter(d => !d.folderId))
   ].join('');
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Export decks" class="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="${title}" class="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-3">
-        <p><strong>Export decks.</strong> <span class="opacity-70">Choose the decks to save as a .txt file.</span></p>
+        <p><strong>${title}.</strong> <span class="opacity-70">${text}</span></p>
         <button id="xp-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="flex items-center gap-3 mb-3 text-sm">
@@ -670,7 +671,7 @@ function openExport() {
       <div class="overflow-auto space-y-4 min-h-0">${groups}</div>
       <div class="flex justify-end gap-3 mt-5">
         <button id="xp-cancel" class="${btnGhost}">Cancel</button>
-        <button id="xp-go" class="${btnPrimary} disabled:opacity-40 disabled:pointer-events-none">${icon.download} Export</button>
+        <button id="xp-go" class="${btnPrimary} disabled:opacity-40 disabled:pointer-events-none">${ok}</button>
       </div>
     </div>`;
   document.body.appendChild(wrap);
@@ -700,9 +701,10 @@ function openExport() {
   document.addEventListener('keydown', onKey);
   wrap.addEventListener('mousedown', e => { if (e.target === wrap) close(); });
   $('#xp-close').onclick = $('#xp-cancel').onclick = close;
-  $('#xp-go').onclick = () => { const list = chosen(); if (list.length) { exportDecks(list); close(); } };
+  $('#xp-go').onclick = () => { const list = chosen(); if (list.length) { close(); onOk(list); } };
   update();
 }
+const openExport = () => openDeckPicker({ title: 'Export decks', text: 'Choose the decks to save as a .txt file.', ok: `${icon.download} Export`, onOk: exportDecks });
 
 /* ---------- Backup & restore ----------
    Browsers wipe localStorage when you clear "cookies and site data", and a
@@ -981,6 +983,7 @@ function renderDashboard() {
   q('[data-match]').forEach(b => b.onclick = () => startMatch(decks.find(d => d.id === b.dataset.match)));
   q('[data-write]').forEach(b => b.onclick = () => startWrite(decks.find(d => d.id === b.dataset.write)));
   q('[data-due]').forEach(b => b.onclick = studyDue);
+  q('[data-effdecks]').forEach(b => b.onclick = openEffDecks);
   q('[data-goal]').forEach(b => b.onclick = askGoal);
   q('.heat i').forEach(c => c.title = c.dataset.t);
   q('[data-games]').forEach(b => b.onclick = () => startGames(currentFolder));
@@ -4491,6 +4494,28 @@ function setEffective(on) {
   if (view === 'dashboard') render(); else paintStreak();
 }
 
+// Which decks to prioritize: a list of deck ids, or null for every deck (new ones included).
+// Only these decks count for the cards due today and the mastered total. Remembered on this device.
+const EFFDKEY = 'deckly:effective-decks';
+let effDeckIds = (() => { const v = readJSON(EFFDKEY, null); return Array.isArray(v) ? v : null; })();
+function effDecks() {
+  const ds = effDeckIds ? decks.filter(d => effDeckIds.includes(d.id)) : [];
+  return ds.length ? ds : decks;                 // every chosen deck was deleted: back to all decks
+}
+const effDecksLabel = () => { const n = effDecks().length; return n === decks.length ? 'All decks' : `${n} of ${decks.length} decks`; };
+function openEffDecks() {
+  openDeckPicker({
+    title: 'Decks to prioritize', ok: 'Save', picked: effDecks().map(d => d.id),
+    text: 'Only cards from the decks you tick come up as due today. Your streak and daily goal still count everything you study.',
+    note: d => { const n = deckMastery(d).due; return n ? ` · ${n} due` : ''; },
+    onOk: list => {
+      effDeckIds = list.length === decks.length ? null : list.map(d => d.id);
+      try { effDeckIds ? localStorage.setItem(EFFDKEY, JSON.stringify(effDeckIds)) : localStorage.removeItem(EFFDKEY); } catch (e) {}
+      if (view === 'dashboard') render();
+    }
+  });
+}
+
 // Confetti for finishing a deck, once per deck per day
 const CKEY = 'deckly:celebrated';
 function celebrateOnce(deckId) {
@@ -4550,10 +4575,10 @@ function deckMastery(d) {
   d.cards.forEach(c => { const s = mState(c); s === 'new' ? r.fresh++ : r[s]++; if (isDue(c)) r.due++; });
   return r;
 }
-// Every card due today, across all decks (most overdue first)
+// Every card due today in the prioritized decks (most overdue first)
 function dueCards() {
   const seen = new Set(), out = [];
-  decks.forEach(d => d.cards.forEach(c => {
+  effDecks().forEach(d => d.cards.forEach(c => {
     const k = cardKey(c);
     if (!seen.has(k) && isDue(c)) { seen.add(k); out.push(c); }
   }));
@@ -4561,7 +4586,7 @@ function dueCards() {
 }
 function studyDue() {
   const cards = dueCards();
-  if (!cards.length) return notify('Nothing is due today. New cards and anything you miss will show up here.');
+  if (!cards.length) return notify(effDecks().length < decks.length ? 'Nothing is due today in the decks you chose.' : 'Nothing is due today. New cards and anything you miss will show up here.');
   studyDeck = { id: 'due', due: true, title: 'Due today', cards, folderId: null };
   idx = 0; go('study');
 }
@@ -4842,7 +4867,8 @@ async function loadWeather(force = false) {
 function heroHTML() {
   const today = dayTotal(dayKey()), st = streak(), due = dueCards().length;
   const seen = new Set(); let total = 0, mast = 0;
-  decks.forEach(d => d.cards.forEach(c => { const k = cardKey(c); if (seen.has(k)) return; seen.add(k); total++; if (mState(c) === 'mastered') mast++; }));
+  const some = effDecks().length < decks.length;
+  effDecks().forEach(d => d.cards.forEach(c => { const k = cardKey(c); if (seen.has(k)) return; seen.add(k); total++; if (mState(c) === 'mastered') mast++; }));
   const left = Math.max(0, goal - today);
   const line = left ? `${left} more card${left === 1 ? '' : 's'} to reach today’s goal.` : 'Today’s goal is done. Anything more is a bonus.';
   const R = 40, C = 2 * Math.PI * R, off = C * (1 - Math.min(1, today / goal));
@@ -4863,10 +4889,11 @@ function heroHTML() {
       </div>
       <div class="min-w-0">
         <h2 class="text-2xl font-bold tracking-tight">Today’s progress</h2>
-        <p class="opacity-75 mt-1">${line} You’ve mastered ${mast} of ${total} cards.</p>
+        <p class="opacity-75 mt-1">${line} You’ve mastered ${mast} of ${total} cards${some ? ' in the decks you chose' : ''}.</p>
         <p class="text-sm opacity-60 mt-1">Cards come back on a schedule: 1 day, then 3 days, then every 7 days after each right answer. A card counts as mastered once you’ve recalled it over several days.</p>
         <div class="flex flex-wrap gap-2 mt-3">
-          ${due ? `<button data-due class="${btnPrimary} !py-2">${icon.play} Review ${due} card${due === 1 ? '' : 's'} due today</button>` : `<span class="self-center text-sm opacity-70 mr-1">Nothing due right now.</span>`}
+          ${due ? `<button data-due class="${btnPrimary} !py-2">${icon.play} Review ${due} card${due === 1 ? '' : 's'} due today</button>` : `<span class="self-center text-sm opacity-70 mr-1">Nothing due right now${some ? ' in the decks you chose' : ''}.</span>`}
+          <button data-effdecks class="${btnGhost} !py-2">${icon.edit} ${effDecksLabel()}</button>
           <button data-goal class="${btnGhost} !py-2">Daily goal: ${goal}</button>
         </div>
       </div>
@@ -4887,7 +4914,7 @@ function masteryHTML(d) {
         <span><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></span>${m.mastered} mastered</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1"></span>${m.learning} learning</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-black/20 dark:bg-white/25 mr-1"></span>${m.fresh} new</span>
-        ${m.due ? `<span class="font-semibold text-brand dark:text-brand-light">${m.due} due today</span>` : ''}</p>
+        ${m.due && effDecks().includes(d) ? `<span class="font-semibold text-brand dark:text-brand-light">${m.due} due today</span>` : ''}</p>
     </div>`;
 }
 async function askGoal() {
@@ -5235,6 +5262,7 @@ function openPalette() {
     { l: 'Create a new deck', k: 'new', run: () => { editingId = null; go('editor'); } },
     ...(decks.length ? [{ l: 'Search all cards', k: 'find', run: () => { if (view !== 'dashboard') go('dashboard'); openSearch(); } }] : []),
     ...(effective && dueCards().length ? [{ l: `Review the ${dueCards().length} cards due today`, k: 'due', run: studyDue }] : []),
+    ...(effective && decks.length ? [{ l: 'Choose decks to prioritize', k: 'effdecks', run: openEffDecks }] : []),
     { l: effective ? 'Turn off Prioritize effectiveness (hide streaks and goals)' : 'Turn on Prioritize effectiveness (show streaks and goals)', k: 'eff', run: () => setEffective(!effective) },
     { l: 'Back up everything to a file', k: 'backup', run: backupAll },
     { l: 'Restore from a backup file', k: 'backup', run: pickRestore },
@@ -5310,6 +5338,7 @@ function paintMoreMenu() {
       <span class="relative shrink-0 mt-1 inline-block w-10 h-6 rounded-full transition-colors ${effective ? 'bg-brand' : 'bg-black/25 dark:bg-white/25'}"><span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" style="${effective ? 'transform:translateX(16px)' : ''}"></span></span>
     </button>
     ${effective ? item('goal', icon.flame.replace('w-4 h-4', 'w-5 h-5'), `Daily goal: ${goal} cards`, 'How many cards to review each day.') : ''}
+    ${effective && decks.length ? item('effdecks', icon.edit, `Decks to prioritize: ${effDecksLabel().toLowerCase()}`, 'Choose which decks your due cards come from.') : ''}
     <div class="h-px bg-black/10 dark:bg-white/10 my-2"></div>
     ${item('backup', icon.download, 'Back up everything', `Decks, folders, pictures and progress in one .json file. Last backup: ${lastBackup() ? fmtDate(lastBackup()) : 'never'}.`)}
     ${item('restore', icon.upload, 'Restore from a backup', 'Adds what’s missing and updates older copies.')}
@@ -5336,7 +5365,7 @@ document.getElementById('moremenu').addEventListener('click', e => {
   const a = b.dataset.mm;
   if (a === 'eff') { setEffective(!effective); paintMoreMenu(); document.querySelector('[data-mm="eff"]').focus(); return; }   // stays open so the change is visible
   closeMoreMenu();
-  ({ goal: askGoal, backup: backupAll, restore: pickRestore, export: openExport, cmd: openPalette, keys: openShortcuts })[a]();
+  ({ goal: askGoal, effdecks: openEffDecks, backup: backupAll, restore: pickRestore, export: openExport, cmd: openPalette, keys: openShortcuts })[a]();
 });
 document.addEventListener('click', e => { if (e.target.isConnected && !e.target.closest('#moremenu') && !e.target.closest('#morebtn')) closeMoreMenu(); });
 document.addEventListener('keydown', e => {
