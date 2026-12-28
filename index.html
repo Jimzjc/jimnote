@@ -127,6 +127,29 @@
   .dark .ring-fill { stroke: #2dd4bf; }
   /* "Prioritize effectiveness" off: hide streaks, goals, due cards, mastery and self-grading */
   .eff-off .eff-only { display: none !important; }
+  /* ---------- Holiday easter eggs (the stage that opens inside the greeting panel) ---------- */
+  .egg-hi { cursor: pointer; border-radius: .75rem; text-align: left; }
+  .egg-hi:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 6px; }
+  .egg-hi .egg-ico { animation: eggHint 5s ease-in-out 1.2s infinite; transform-origin: 50% 60%; }
+  .egg-hi:hover .egg-ico { animation-duration: 1.4s; animation-delay: 0s; }
+  @keyframes eggHint { 0%, 76%, 100% { transform: none; } 82% { transform: scale(1.22) rotate(-10deg); } 88% { transform: scale(1.16) rotate(9deg); } 94% { transform: scale(1.05) rotate(-3deg); } }
+  .egg { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .55s cubic-bezier(.22,1,.36,1), opacity .35s ease; }
+  .egg.open { grid-template-rows: 1fr; opacity: 1; }
+  .egg-clip { min-height: 0; overflow: hidden; }
+  .egg-box { position: relative; height: 400px; margin: 0 .75rem; border-radius: .875rem; overflow: hidden; background: #062423; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; touch-action: manipulation; }
+  .egg-box:focus-visible { box-shadow: 0 0 0 3px #2dd4bf; }
+  .egg-box > svg, .egg-box > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .egg-box > canvas { pointer-events: none; }
+  .egg-bar { display: flex; align-items: center; gap: .5rem; min-height: 3.5rem; padding: .5rem .75rem .5rem 1.25rem; }
+  .egg-say { flex: 1; min-width: 0; font-size: .875rem; line-height: 1.35; font-weight: 500; }
+  .egg-btn { flex: none; display: inline-flex; align-items: center; gap: .375rem; min-height: 2.5rem; padding: 0 .75rem; border-radius: .625rem; font-size: .875rem; font-weight: 500; transition: background-color .15s; }
+  .egg-btn:hover { background: rgb(0 0 0 / .06); }
+  .dark .egg-btn:hover { background: rgb(255 255 255 / .1); }
+  .egg-btn:focus-visible { outline: 2px solid #2dd4bf; }
+  @keyframes eggTwinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+  .egg-tw { animation: eggTwinkle 3.6s ease-in-out infinite; }
+  @media (max-width: 519px) { .egg-box { height: 380px; } }
+  @media (prefers-reduced-motion: reduce) { .egg { transition: none; } .egg-hi .egg-ico, .egg-tw { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .toss-r, .toss-l, .zap, .floatup { animation: none; } }
 </style>
 </head>
@@ -941,7 +964,7 @@ function renderDashboard() {
         <p class="text-lg font-medium">${folder ? 'This folder is empty' : 'No decks yet'}</p>
         <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}`;
 
-  if (!folder) { wireWeather(); loadWeather(); }
+  if (!folder) { wireWeather(); loadWeather(); mountEgg(); }
   const q = sel => $app.querySelectorAll(sel);
   q('[data-up]').forEach(b => b.onclick = () => { currentFolder = null; render(); });
   document.getElementById('sort').onchange = e => {
@@ -4705,14 +4728,14 @@ function chineseHolidaysOn(t) {
     [md === '12-' + (solarTerm(y, 21.94) - (y === 2021 ? 1 : 0)), 'Happy Winter Solstice Festival!', 'bowl'],
   ].filter(h => h[0]).map(([, text, icon]) => ({ text, icon }));
 }
-// Holidays on a date as {text, icon}. Solemn days get a respectful line, not a cheerful one.
+// Holidays on a date as {text, icon, egg}; egg names an interactive scene in EGGS, if there is one. Solemn days get a respectful line, not a cheerful one.
 function holidaysOn(t) {
   const y = t.getFullYear(), md = (t.getMonth() + 1) + '-' + t.getDate();
   const nth = (month, weekday, n) => month + '-' + (1 + (weekday - new Date(y, month - 1, 1).getDay() + 7) % 7 + 7 * (n - 1));
   const easter = easterDate(y), goodFriday = new Date(y, easter.getMonth(), easter.getDate() - 2);
   const key = d => (d.getMonth() + 1) + '-' + d.getDate();
   return [
-    ['1-1', 'Happy New Year!', 'sparkle'],
+    ['1-1', 'Happy New Year!', 'sparkle', 'newyear'],
     ['2-14', 'Happy Valentine’s Day!', 'heart'],
     [nth(2, 1, 3), 'Happy Family Day!', 'heart'],
     ['3-17', 'Happy St. Patrick’s Day!', 'sparkle'],
@@ -4733,8 +4756,8 @@ function holidaysOn(t) {
     ['12-24', 'Happy Christmas Eve!', 'tree'],
     ['12-25', 'Merry Christmas!', 'tree'],
     ['12-26', 'Happy Boxing Day!', 'gift'],
-    ['12-31', 'Happy New Year’s Eve!', 'sparkle'],
-  ].filter(h => h[0] === md).map(([, text, icon]) => ({ text, icon })).concat(chineseHolidaysOn(t));
+    ['12-31', 'Happy New Year’s Eve!', 'sparkle', 'newyear'],
+  ].filter(h => h[0] === md).map(([, text, icon, egg]) => ({ text, icon, egg })).concat(chineseHolidaysOn(t));
 }
 // Everyday greetings: one is picked at random each time the app opens or a new part of the day starts
 const GREETINGS = [
@@ -4744,7 +4767,7 @@ const GREETINGS = [
   { until: 24, icon: 'moon', lines: ['Good evening!', 'Evening study session?', 'Wrapping up the day?', 'Time to unwind?', 'Settling in for the evening?', 'Making tonight count?'] },
 ];
 let greetPick = { key: '', line: '' };   // remembered so the line doesn't change while you use the app
-function greetingFor(t = new Date()) {
+function greetingFor(t = greetDate()) {
   const hol = holidaysOn(t), weekday = t.toLocaleDateString('en-CA', { weekday: 'long' });
   if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${weekday}, ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' })}` };
   const part = GREETINGS.find(g => t.getHours() < g.until), key = dayKey(t) + part.until;
@@ -4753,20 +4776,333 @@ function greetingFor(t = new Date()) {
 }
 function greetingInner() {
   const g = greetingFor();
-  return `<span class="shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
-    <div class="min-w-0"><p class="text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</p><p class="text-sm opacity-70">${g.sub}</p></div>`;
+  const body = `<span class="egg-ico shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
+    <span class="block min-w-0"><span class="block text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</span><span class="block text-sm opacity-70">${g.sub}</span></span>`;
+  return eggToday() ? `<button id="eggbtn" class="egg-hi flex items-center gap-4 min-w-0" aria-expanded="false" aria-controls="eggslot">${body}</button>` : body;
 }
-const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="flex items-center gap-4 rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 px-5 py-4 mb-4"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></section>`;
+const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 mb-4"><div class="flex items-center gap-4 px-5 py-4"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></div><div id="eggslot"></div></section>`;
 // Keep it right when the page stays open into the evening or past midnight
 let greetShown = '';
 function refreshGreeting() {
   const now = JSON.stringify(greetingFor()), el = document.getElementById('greettext');
-  if (el && now !== greetShown) el.innerHTML = greetingInner();
+  if (egg && egg.id !== eggToday()) closeEgg();          // the holiday is over
+  if (el && now !== greetShown) { el.innerHTML = greetingInner(); mountEgg(); }
   greetShown = now;
   if (el) loadWeather();
 }
 setInterval(refreshGreeting, 30000);
 document.addEventListener('visibilitychange', refreshGreeting);
+
+/* =====================================================================
+   HOLIDAY EASTER EGGS
+   ---------------------------------------------------------------------
+   On a holiday that has a scene, the greeting itself is a button. Tapping it
+   opens an illustrated stage inside the greeting panel, so nothing covers
+   the decks. Each scene is a function in EGGS that receives the stage `s`:
+     s.w, s.h        size in CSS pixels (every drawing uses these units)
+     s.back(svg)     sets the backdrop; s.ctx is a canvas above it
+     s.frame         called on every animation frame with (dt, t) in seconds
+     s.tap           called with {x, y} when the stage is clicked or tapped
+     s.key           called for Enter or Space while the stage has focus
+     s.after(ms, fn) a timer that is cancelled when the stage closes
+     s.say(text)     the line under the stage (also read by screen readers)
+   Add ?holiday=newyear to the address to see a scene on any day.
+   ===================================================================== */
+const EGGS = {};
+const eggPreview = (() => { try { return new URLSearchParams(location.search).get('holiday'); } catch (e) { return null; } })();
+// The date the greeting uses: today, or the next day that has the scene asked for with ?holiday=
+let eggPreviewDay;
+function greetDate() {
+  if (!eggPreview || !Object.hasOwn(EGGS, eggPreview)) return new Date();
+  if (eggPreviewDay === undefined) {
+    eggPreviewDay = null;
+    for (let i = 0, n = new Date(); i < 400 && !eggPreviewDay; i++) {
+      const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, 12);
+      if (holidaysOn(d).some(h => h.egg === eggPreview)) eggPreviewDay = d;
+    }
+  }
+  return eggPreviewDay || new Date();
+}
+const eggToday = () => { const h = holidaysOn(greetDate()).find(h => h.egg && EGGS[h.egg]); return h ? h.egg : null; };
+
+const eggRnd = (a, b) => a + Math.random() * (b - a);
+const eggPick = list => list[Math.floor(Math.random() * list.length)];
+// Repeatable random numbers, so a backdrop looks the same each time it is drawn
+const eggSeed = n => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
+
+let egg = null;     // the open stage, or null
+function openEgg(id) {
+  closeEgg(true);
+  const el = document.createElement('div');
+  el.className = 'egg';
+  el.innerHTML = `<div class="egg-clip">
+      <div class="egg-box" tabindex="0" role="group"></div>
+      <div class="egg-bar"><p class="egg-say" role="status"></p>
+        <button class="egg-btn" data-close aria-label="Close the holiday scene"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Close</button></div>
+    </div>`;
+  const box = el.querySelector('.egg-box');
+  egg = { id, el, box, stage: null, raf: 0, w: 0 };
+  el.querySelector('[data-close]').onclick = () => closeEgg();
+  box.onclick = e => {
+    const r = box.getBoundingClientRect(), s = egg && egg.stage;
+    if (s && s.tap) s.tap({ x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+  box.onkeydown = e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    if (!e.repeat && egg.stage && egg.stage.key) egg.stage.key();
+  };
+  el.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); closeEgg(); } };
+  egg.sizer = new ResizeObserver(() => { if (egg && egg.el === el && box.clientWidth && box.clientWidth !== egg.w) startEgg(); });
+  egg.sizer.observe(box);
+  mountEgg();
+  startEgg();
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')));
+}
+// Draw the scene for the current width (again after the window is resized)
+function startEgg() {
+  const { box, id, el } = egg;
+  stopEggStage();
+  box.innerHTML = '';
+  const cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const s = { box, w: box.clientWidth, h: box.clientHeight, cv, dpr, calm: reducedMotion(), date: greetDate(), timers: [] };
+  egg.w = s.w; egg.stage = s;
+  cv.width = Math.round(s.w * dpr); cv.height = Math.round(s.h * dpr);
+  s.ctx = cv.getContext('2d');
+  s.back = svg => box.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 ${s.w} ${s.h}" aria-hidden="true">${svg}</svg>`);
+  s.after = (ms, fn) => s.timers.push(setTimeout(fn, ms));
+  s.say = text => { const p = el.querySelector('.egg-say'); if (p.textContent !== text) p.textContent = text; };
+  box.appendChild(cv);
+  box.setAttribute('aria-label', EGGS[id].label);
+  EGGS[id].play(s);
+  runEgg();
+}
+function runEgg() {
+  cancelAnimationFrame(egg.raf);
+  let last = performance.now();
+  const loop = now => {
+    if (!egg || !egg.el.isConnected) return;          // away from the deck list: mountEgg() resumes it
+    const s = egg.stage, dt = Math.min(.04, (now - last) / 1000); last = now;
+    if (s.frame) { s.ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0); s.ctx.clearRect(0, 0, s.w, s.h); s.frame(dt, now / 1000); }
+    egg.raf = requestAnimationFrame(loop);
+  };
+  egg.raf = requestAnimationFrame(loop);
+}
+function stopEggStage() {
+  cancelAnimationFrame(egg.raf);
+  if (egg.stage) egg.stage.timers.forEach(clearTimeout);
+  egg.stage = null;
+}
+function closeEgg(now = false) {
+  if (!egg) return;
+  const { el, sizer } = egg, focused = el.contains(document.activeElement);
+  stopEggStage(); sizer.disconnect(); egg = null;
+  el.classList.remove('open');
+  if (now || !motionOK()) el.remove(); else setTimeout(() => el.remove(), 560);
+  const b = document.getElementById('eggbtn');
+  if (b) { b.setAttribute('aria-expanded', 'false'); if (focused) b.focus({ preventScroll: true }); }
+}
+// The deck list is redrawn often (Sync, sorting, new decks): put the open stage back into the new panel
+function mountEgg() {
+  const slot = document.getElementById('eggslot'), b = document.getElementById('eggbtn');
+  if (b) { b.onclick = () => egg ? closeEgg() : openEgg(eggToday()); b.setAttribute('aria-expanded', String(!!egg)); }
+  if (egg && slot && egg.el.parentNode !== slot) { slot.appendChild(egg.el); if (egg.stage) runEgg(); }
+}
+
+/* ---------- Fireworks ----------
+   Shells are spheres of sparks seen from the front, slowed by air and pulled
+   down by gravity. Every spark is a short streak drawn with additive light, and
+   the water below shows a rippling mirror image of the sky. */
+const FW_COLORS = { gold: '#ffcf6b', amber: '#ff9d3c', coral: '#ff6f61', rose: '#ff7eb6', teal: '#3fe0c8', mint: '#a5f5cf', sky: '#7cc4ff', white: '#fff4dc' };
+const fwGlows = {};
+function fwGlow(color) {                       // a soft round light, drawn once per colour
+  if (fwGlows[color]) return fwGlows[color];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#fff'); g.addColorStop(.16, color); g.addColorStop(.42, color + '55'); g.addColorStop(1, color + '00');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return fwGlows[color] = c;
+}
+function fireworks(s, { base, top = 30 }) {
+  const { ctx, w, h } = s, C = FW_COLORS, size = Math.min(1, .62 + w / 2200);
+  const pairs = [[C.gold, C.white], [C.teal, C.mint], [C.coral, C.gold], [C.rose, C.white], [C.sky, C.teal], [C.amber, C.rose]];
+  let shells = [], sparks = [], flashes = [], lastPair = -1;
+  const spark = p => { if (sparks.length < 2600) sparks.push({ life: 1, age: 0, drag: 1.7, g: 34, size: 1.7, tail: .05, ...p }); };
+  function burst(x, y, kind, colors) {
+    const [a, b] = colors, V = 205 * size, n = s.calm ? 60 : 120;
+    flashes.push({ x, y, age: 0, color: a, r: 190 * size });
+    const ball = (count, speed, extra) => {
+      for (let i = 0; i < count; i++) {        // even points on a sphere (Fibonacci spiral)
+        const z = 1 - 2 * (i + .5) / count, r = Math.sqrt(1 - z * z), th = i * 2.39996 + x, v = speed * eggRnd(.94, 1.05);
+        spark({ x, y, vx: Math.cos(th) * r * v, vy: z * v, ...extra(i) });
+      }
+    };
+    if (kind === 'peony') { ball(n, V, () => ({ color: a, life: eggRnd(1.3, 1.8) })); ball(n >> 1, V * .5, () => ({ color: b, life: eggRnd(1, 1.4) })); }
+    else if (kind === 'willow') ball(n * .8, V * .92, () => ({ color: C.gold, life: eggRnd(2.1, 2.9), drag: 1.35, g: 46, tail: .2, size: 1.3, glint: true }));
+    else if (kind === 'crackle') ball(n * .8, V * .95, i => ({ color: i % 3 ? a : C.white, life: eggRnd(1.1, 1.5), pop: b }));
+    else if (kind === 'ring') {
+      const tilt = eggRnd(.28, .5), turn = eggRnd(-.6, .6);
+      for (let i = 0; i < 54; i++) {
+        const t = i / 54 * Math.PI * 2, u = Math.cos(t) * V * 1.15, v = Math.sin(t) * V * 1.15 * tilt;
+        spark({ x, y, vx: u * Math.cos(turn) - v * Math.sin(turn), vy: u * Math.sin(turn) + v * Math.cos(turn), color: a, life: 1.6, size: 2 });
+      }
+      ball(n * .55, V * .55, () => ({ color: b, life: eggRnd(1.1, 1.5) }));
+    } else {                                   // palm: a few thick, long arms
+      for (let i = 0; i < 13; i++) {
+        const t = i / 13 * Math.PI * 2 + eggRnd(-.1, .1);
+        for (let k = 0; k < 7; k++) { const v = V * (1.12 - k * .07); spark({ x, y, vx: Math.cos(t) * v, vy: Math.sin(t) * v - 20, color: k < 2 ? C.white : a, life: 1.9 - k * .08, tail: .13, size: 2.1 - k * .12, g: 48 }); }
+      }
+      ball(n >> 2, V * .3, () => ({ color: b, life: 1, glint: true }));
+    }
+  }
+  // Sparks that fly out, hold as glowing text, then rain down
+  function write(text, x, y, maxW) {
+    const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true });
+    let px = 150; const font = () => `700 ${px}px Figtree, system-ui, sans-serif`;
+    q.font = font(); px = Math.min(150, px * maxW / q.measureText(text).width);
+    c.width = Math.ceil(maxW + 20); c.height = Math.ceil(px * 1.2);
+    q.font = font(); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(text, c.width / 2, c.height / 2);
+    const d = q.getImageData(0, 0, c.width, c.height).data, step = px / 27;
+    flashes.push({ x, y, age: 0, color: C.gold, r: 260 * size });
+    for (let row = 0, yy = step / 2; yy < c.height; yy += step, row++) for (let xx = row % 2 ? step : step / 2; xx < c.width; xx += step)
+      if (d[(Math.floor(yy) * c.width + Math.floor(xx)) * 4 + 3] > 128)
+        sparks.push({ x, y, sx: x, sy: y, tx: x + xx - c.width / 2, ty: y + yy - c.height / 2, hold: eggRnd(2.9, 3.3), age: 0, life: 4.7, vx: 0, vy: 0, drag: .9, g: 55, tail: .05,
+          size: step * .25, phase: eggRnd(0, 6.3), color: eggPick([C.gold, C.gold, C.white, C.amber]) });
+  }
+  return {
+    busy: () => shells.length + sparks.length > 0,
+    write,
+    launch(x, y, kind, done) {
+      let i; do i = Math.floor(Math.random() * pairs.length); while (i === lastPair);
+      lastPair = i;
+      y = Math.max(top, Math.min(base - 90, y));
+      const go = () => done ? done(x, y) : burst(x, y, kind || eggPick(['peony', 'peony', 'willow', 'ring', 'crackle', 'palm']), pairs[i]);
+      if (s.calm) return go();
+      const x0 = x + (w / 2 - x) * .16 + eggRnd(-14, 14);
+      shells.push({ x0, y0: base, x1: x, y1: y, age: 0, dur: .55 + (base - y) / 620, go });
+    },
+    draw(dt, t) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      const dot = (x, y, r, color, a) => { ctx.globalAlpha = a; ctx.drawImage(fwGlow(color), x - r, y - r, r * 2, r * 2); };
+      flashes = flashes.filter(f => (f.age += dt) < .7);
+      if (!s.calm) flashes.forEach(f => dot(f.x, f.y, f.r * (.55 + f.age), f.color, .3 * (1 - f.age / .7) ** 2));
+      const lit = shells; shells = [];
+      lit.forEach(r => {
+        r.age += dt;
+        const at = k => { const e = 1 - (1 - k) ** 2; return [r.x0 + (r.x1 - r.x0) * k, r.y0 + (r.y1 - r.y0) * e]; };
+        const k = Math.min(1, r.age / r.dur), [x, y] = at(k);
+        if (k >= 1) return r.go();
+        shells.push(r);
+        const [px, py] = at(Math.max(0, k - .13)), g = ctx.createLinearGradient(px, py, x, y);
+        g.addColorStop(0, '#ffcf6b00'); g.addColorStop(1, '#ffe9b8');
+        ctx.globalAlpha = .85; ctx.strokeStyle = g; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+        dot(x, y, 9, C.gold, .9);
+        if (Math.random() < dt * 60) spark({ x, y, vx: eggRnd(-12, 12), vy: eggRnd(5, 40), color: C.amber, life: eggRnd(.3, .6), size: 1, g: 60 });
+      });
+      const live = sparks; sparks = [];
+      live.forEach(p => {
+        p.age += dt;
+        if (p.age >= p.life) { if (p.pop) for (let i = 0; i < 3; i++) spark({ x: p.x, y: p.y, vx: eggRnd(-46, 46), vy: eggRnd(-46, 46), color: p.pop, life: eggRnd(.2, .5), size: 1.2, g: 20 }); return; }
+        sparks.push(p);
+        if (p.hold && p.age < p.hold) {
+          const e = s.calm ? 1 : 1 - (1 - Math.min(1, p.age / .9)) ** 4;
+          p.x = p.sx + (p.tx - p.sx) * e; p.y = p.sy + (p.ty - p.sy) * e;
+          dot(p.x, p.y, p.size * 4.4, p.color, .84 + (s.calm ? 0 : .16 * Math.sin(t * 7 + p.phase)));
+          return;
+        }
+        if (p.hold && !p.fell) { p.fell = true; p.vx = eggRnd(-16, 16); p.vy = eggRnd(-22, 10); }
+        const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy = p.vy * f + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y > base) return;                // never below the shoreline, only its reflection
+        const k = p.hold ? (p.age - p.hold) / (p.life - p.hold) : p.age / p.life;
+        let a = k < .45 ? 1 : 1 - (k - .45) / .55;
+        if (p.glint && k > .3) a *= .45 + .55 * Math.random();
+        ctx.globalAlpha = a; ctx.strokeStyle = !p.hold && k < .1 ? '#fff' : p.color; ctx.lineWidth = p.size * (1 - k * .45);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * p.tail, p.y - p.vy * p.tail - .1); ctx.stroke();
+        if (k < .55) dot(p.x, p.y, p.size * 3.4, p.color, a * .5);
+      });
+      // Reflection: the lower sky mirrored in thin strips that sway, fading toward the viewer
+      ctx.globalCompositeOperation = 'source-over';
+      if (sparks.length || shells.length || flashes.length) for (let y = 0, d = h - base; y < d; y += 3) {
+        const src = base - (y + 3) * (base - top * .5) / d, sway = s.calm ? 0 : Math.sin(t * 1.9 + y * .33) * (1 + y * .06);
+        ctx.globalAlpha = .5 * (1 - y / d * .55);
+        ctx.drawImage(s.cv, 0, Math.max(0, src) * s.dpr, w * s.dpr, 3 * (base / d) * s.dpr, sway, base + y, w, 3.2);
+      }
+      ctx.globalAlpha = 1;
+    }
+  };
+}
+
+/* New Year's: a harbour at night. Tap to launch; every eighth firework writes the new year. */
+EGGS.newyear = {
+  label: 'New Year’s fireworks over a harbour. Press Enter to launch one.',
+  play(s) {
+    const { w, h } = s, base = Math.round(h * .8), rand = eggSeed(2027), r = (a, b) => a + rand() * (b - a);
+    let stars = '';
+    for (let i = 0; i < w / 9; i++) stars += `<circle cx="${r(0, w).toFixed(1)}" cy="${(rand() ** 1.5 * base * .72).toFixed(1)}" r="${r(.4, 1.25).toFixed(2)}" fill="#e9fff8" opacity="${r(.25, .85).toFixed(2)}"${i % 4 ? '' : ` class="egg-tw" style="animation-delay:-${r(0, 4).toFixed(1)}s"`}/>`;
+    const ridge = (y, amp, step) => {          // a mountain range with straight, faceted slopes
+      let d = `M0 ${base}L0 ${y}`, up = true;
+      for (let x = r(.3, 1) * step; x < w + step; x += step * r(.55, 1.2), up = !up) d += `L${x.toFixed(0)} ${(up ? y - r(.45, 1) * amp : y + r(0, .3) * amp).toFixed(0)}`;
+      return d + `V${base}Z`;
+    };
+    // Buildings: plain blocks with a few roof shapes, and warm windows on a neat grid
+    let far = '', near = '', win = '', glints = '';
+    for (let x = -6; x < w; ) { const bw = r(16, 34), bh = r(16, 50) * (1 - Math.abs(x / w - .62) * .7); far += `M${x.toFixed(0)} ${base}v-${bh.toFixed(0)}h${bw.toFixed(0)}v${bh.toFixed(0)}z`; x += bw + r(-2, 7); }
+    for (let x = r(4, 16); x < w - 24; ) {
+      const bw = 6 + 7 * Math.round(r(2, 5)), mid = 1 - Math.min(1, Math.abs((x + bw / 2) / w - .36) * 2.1), bh = 9 * Math.round(r(2, 4) + mid * r(2, 6)), y = base - bh, roof = rand();
+      near += `M${x.toFixed(0)} ${base}V${y}` + (roof < .2 ? `l${bw / 2} -11l${bw / 2} 11` : roof < .4 ? `v-7h${bw * .6}v7h${bw * .4}` : roof < .55 ? `h${bw / 2 - 1}v-15h2v15h${bw / 2 - 1}` : `h${bw}`) + `V${base}z`;
+      for (let yy = y + 6; yy < base - 6; yy += 9) for (let xx = x + 5; xx < x + bw - 4; xx += 7)
+        if (rand() < .46) win += `<rect x="${xx.toFixed(0)}" y="${yy}" width="3" height="4.4" rx=".6" fill="${rand() < .8 ? '#ffd58a' : '#a9f0de'}" opacity="${r(.45, .95).toFixed(2)}"/>`;
+      if (rand() < .8) glints += `<rect x="${(x + bw / 2 - 1.5).toFixed(0)}" y="${base + 4}" width="3" height="${r(12, h - base - 18).toFixed(0)}" rx="1.5" fill="url(#eg-glint)"/>`;
+      x += bw + r(1, 13);
+    }
+    const tx = Math.round(w * .79), th = base * .5;       // the tower with a round deck near the top
+    const tower = `<path d="M${tx - 7} ${base}L${tx - 2} ${base - th}h4L${tx + 7} ${base}z"/><path d="M${tx - 13} ${base - th * .76}q13 -9 26 0l-4 6h-18z"/><rect x="${tx - 5}" y="${base - th - 1}" width="10" height="4" rx="2"/><path d="M${tx - .9} ${base - th}v-24h1.8v24z"/>`;
+    const boat = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-17 0h34l-5 7h-23z" fill="#031a1a"/><path d="M-1 -2V-31L-15 -4zM2 -2V-26L13 -4z" fill="#0d3b3a"/><circle cx="0" cy="-33" r="1.5" fill="#ffd58a"/><rect x="-1" y="9" width="2" height="16" rx="1" fill="#ffd58a" opacity=".28"/></g>`;
+    s.back(`<defs>
+        <linearGradient id="eg-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03151c"/><stop offset=".55" stop-color="#073237"/><stop offset="1" stop-color="#146059"/></linearGradient>
+        <linearGradient id="eg-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d4a47"/><stop offset=".35" stop-color="#073032"/><stop offset="1" stop-color="#03171b"/></linearGradient>
+        <linearGradient id="eg-glint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd58a" stop-opacity=".5"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></linearGradient>
+        <radialGradient id="eg-city" cx=".42" cy="1" r=".62"><stop offset="0" stop-color="#ffb765" stop-opacity=".34"/><stop offset="1" stop-color="#ffb765" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="${w}" height="${base}" fill="url(#eg-sky)"/>${stars}
+      <rect y="${base - 170}" width="${w}" height="170" fill="url(#eg-city)"/>
+      <path d="${ridge(base - 62, 58, 88)}" fill="#0c4446"/><path d="${ridge(base - 34, 40, 64)}" fill="#0a3a3b"/>
+      <path d="${far}" fill="#0a302f"/><g fill="#041d1e">${tower}<path d="${near}"/></g>${win}
+      <circle cx="${tx}" cy="${base - th - 25}" r="2.2" fill="#ff7a6b" class="egg-tw"/><path d="M${tx - 9} ${base - th * .76 + 1}h18" stroke="#ffd58a" stroke-width="1.6" stroke-dasharray="2.4 1.8" opacity=".9"/>
+      <rect y="${base}" width="${w}" height="${h - base}" fill="url(#eg-sea)"/>${glints}
+      <rect y="${base - 2}" width="${w}" height="3" fill="#021213"/>`);
+    // Boats sit above the reflection, so they go in front of the canvas
+    s.box.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" style="pointer-events:none">${boat(w * .17, h - 34, 1)}${w > 520 ? boat(w * .63, h - 48, .72) : ''}</svg>`);
+
+    const fw = fireworks(s, { base }), year = s.date.getMonth() === 11 ? s.date.getFullYear() + 1 : s.date.getFullYear();
+    const hint = 'Tap anywhere in the sky to launch a firework.';
+    let taps = 0, finale = false;
+    const spot = () => [w * eggRnd(.14, .86), h * eggRnd(.16, .42)];
+    function show() {
+      finale = true;
+      s.say(`Here comes ${year}…`);
+      s.after(1100, () => fw.launch(w / 2, h * .36, '', (x, y) => {
+        fw.write(String(year), x, y, Math.min(w * .8, 430));
+        s.say(`Happy ${year}! May every card stick.`);
+        if (!s.calm) [3300, 3650, 4000, 4350, 4700].forEach((ms, i) => s.after(ms, () => fw.launch(w * (.14 + .18 * i), h * eggRnd(.2, .36), i % 2 ? 'willow' : 'peony')));
+        s.after(7600, () => { finale = false; taps = 0; s.say(hint); });
+      }));
+    }
+    s.tap = p => {
+      if (p.y > base) p.y = h * .4;
+      fw.launch(p.x, p.y);
+      if (finale) return;
+      const left = 8 - ++taps;
+      if (left <= 0) show();
+      else s.say(taps < 3 ? 'Beautiful. Keep going, something special is coming.' : `${left} more until the big one.`);
+    };
+    s.key = () => { const [x, y] = spot(); s.tap({ x, y }); };
+    s.frame = (dt, t) => fw.draw(dt, t);
+    s.say(hint);
+    // Opening: three fireworks across the sky once the panel has unfolded
+    [[.24, .3, 'peony'], [.72, .22, 'willow'], [.48, .36, 'ring']].forEach(([x, y, kind], i) => s.after(450 + i * 420, () => fw.launch(w * x, h * y, kind)));
+  }
+};
 
 /* ---------- Local weather (right side of the greeting panel) ----------
    Current conditions as an icon, plus today's high and low in °C, from
