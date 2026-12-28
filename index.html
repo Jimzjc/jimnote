@@ -4749,7 +4749,7 @@ function greetingFor(t = new Date()) {
   if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${weekday}, ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' })}` };
   const part = GREETINGS.find(g => t.getHours() < g.until), key = dayKey(t) + part.until;
   if (greetPick.key !== key) greetPick = { key, line: part.lines[Math.floor(Math.random() * part.lines.length)] };
-  return { icon: part.icon, title: greetPick.line, sub: `Happy ${weekday} · ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })}` };
+  return { icon: part.icon, title: greetPick.line, sub: `${weekday}, ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })}` };
 }
 function greetingInner() {
   const g = greetingFor();
