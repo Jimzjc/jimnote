@@ -5032,7 +5032,7 @@ function fireworks(s, { base, top = 30 }) {
   };
 }
 
-/* New Year's: a harbour at night. Tap to launch; every eighth firework writes the new year. */
+/* New Year's: a harbour at night. Tap to launch; the eighth firework writes the new year, once each time the panel opens. */
 EGGS.newyear = {
   label: 'New Year’s fireworks over a harbour. Press Enter to launch one.',
   play(s) {
@@ -5076,22 +5076,22 @@ EGGS.newyear = {
 
     const fw = fireworks(s, { base }), year = s.date.getMonth() === 11 ? s.date.getFullYear() + 1 : s.date.getFullYear();
     const hint = 'Tap anywhere in the sky to launch a firework.';
-    let taps = 0, finale = false;
+    let taps = 0;
     const spot = () => [w * eggRnd(.14, .86), h * eggRnd(.16, .42)];
     function show() {
-      finale = true;
+      egg.finaleShown = true;                  // kept on the panel, so resizing the window doesn't bring it back
       s.say(`Here comes ${year}…`);
       s.after(1100, () => fw.launch(w / 2, h * .36, '', (x, y) => {
         fw.write(String(year), x, y, Math.min(w * .8, 430));
         s.say(`Happy ${year}! May every card stick.`);
         if (!s.calm) [3300, 3650, 4000, 4350, 4700].forEach((ms, i) => s.after(ms, () => fw.launch(w * (.14 + .18 * i), h * eggRnd(.2, .36), i % 2 ? 'willow' : 'peony')));
-        s.after(7600, () => { finale = false; taps = 0; s.say(hint); });
+        s.after(7600, () => s.say(hint));
       }));
     }
     s.tap = p => {
       if (p.y > base) p.y = h * .4;
       fw.launch(p.x, p.y);
-      if (finale) return;
+      if (egg.finaleShown) return;
       const left = 8 - ++taps;
       if (left <= 0) show();
       else s.say(taps < 3 ? 'Beautiful. Keep going, something special is coming.' : `${left} more until the big one.`);
