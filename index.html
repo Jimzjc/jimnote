@@ -5624,7 +5624,7 @@ EGGS.halloween = {
     s.tap = (p, el) => { const g = el.closest('[data-i]'); if (g) carve(+g.dataset.i); };
     s.items = () => spots.map(([x, y, k], i) => ({ x, y: y - 45 * k, label: `Pumpkin ${i + 1}, ${done[i] === 4 ? 'glowing' : done[i] + ' of 4 cuts'}`, go: () => carve(i) }));
     // The ghost: rises behind a card, looks around, sinks again. Tapping it makes it fly off.
-    const ghostArt = `<svg viewBox="-34 -46 68 92" style="transform:translateY(100%)"><path d="M-28 50V-10C-28 -52 28 -52 28 -10V50" fill="none" stroke="#6d4fb0" stroke-width="5"/><path d="M-28 46V-10C-28 -52 28 -52 28 -10V46C22 38 17 38 12 45C6 37 0 37 -5 45C-11 37 -18 38 -28 46Z" fill="#f7f4ff"/><path d="M12 -38C24 -30 28 -20 28 -10V46C25 42 22 40 19 40V-8C19 -22 18 -30 12 -38Z" fill="#cfc4ea"/><ellipse cx="-9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><ellipse cx="9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><circle cx="-7.6" cy="-16.5" r="1.5" fill="#fff"/><circle cx="10.4" cy="-16.5" r="1.5" fill="#fff"/><ellipse cy="-1" rx="4" ry="5" fill="#2a1645"/><circle cx="-17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/><circle cx="17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/></svg>`;
+    const ghostArt = `<svg viewBox="-34 -46 68 92" style="transform:translateY(100%)"><path d="M-28 46V-10C-28 -52 28 -52 28 -10V46C22 38 17 38 12 45C6 37 0 37 -5 45C-11 37 -18 38 -28 46Z" fill="#f7f4ff" stroke="#6d4fb0" stroke-width="4" stroke-linejoin="round" paint-order="stroke"/><path d="M12 -38C24 -30 28 -20 28 -10V46C25 42 22 40 19 40V-8C19 -22 18 -30 12 -38Z" fill="#cfc4ea"/><ellipse cx="-9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><ellipse cx="9" cy="-14" rx="4.5" ry="6.5" fill="#2a1645"/><circle cx="-7.6" cy="-16.5" r="1.5" fill="#fff"/><circle cx="10.4" cy="-16.5" r="1.5" fill="#fff"/><ellipse cy="-1" rx="4" ry="5" fill="#2a1645"/><circle cx="-17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/><circle cx="17" cy="-5" r="4" fill="#ffb3c9" opacity=".7"/></svg>`;
     let boos = 0, lastSpot = -1;
     const ghost = () => {
       const spots = peekSpots(9).map(([, side], i) => side === 'top' ? i : -1).filter(i => i >= 0 && i !== lastSpot);
@@ -5711,9 +5711,9 @@ EGGS.christmas = {
     s.tap = (p, el) => {
       const g = el.closest('[data-g]'), b = el.closest('[data-b]');
       if (g) return unwrap(+g.dataset.g);
-      if (b) return flip([+b.dataset.b]);
       const off = on.map((o, i) => o ? -1 : i).filter(i => i >= 0);
-      if (el.closest('[data-tree]') && off.length) flip(off.sort((a, b) => Math.hypot(at(a)[0] - p.x, at(a)[1] - p.y) - Math.hypot(at(b)[0] - p.x, at(b)[1] - p.y)).slice(0, 3));
+      if (b && !off.length) return flip([+b.dataset.b]);              // once the whole tree is lit, single lights can be turned off
+      if ((b || el.closest('[data-tree]')) && off.length) flip(off.sort((a, b) => Math.hypot(at(a)[0] - p.x, at(a)[1] - p.y) - Math.hypot(at(b)[0] - p.x, at(b)[1] - p.y)).slice(0, 3));
     };
     s.items = () => [...bulbs.map((b, i) => ({ x: at(i)[0], y: at(i)[1], label: `Light ${i + 1}, ${on[i] ? 'on' : 'off'}`, go: () => flip([i]) })), ...gifts.map((g, i) => ({ x: g.x, y: g.y - 24 * g.z, label: `Gift ${i + 1}, ${open[i] ? 'open' : 'wrapped'}`, go: () => unwrap(i) }))];
     // Snow settles column by column and slides toward lower neighbours, so it piles up in soft drifts
