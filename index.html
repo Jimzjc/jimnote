@@ -4633,8 +4633,8 @@ function paintStreak() {
 
 /* ---------- Greeting panel ----------
    The slim panel above everything on the deck list. It uses the device's own
-   clock: a holiday greeting on major Canadian and Chinese holidays, otherwise the time of
-   day and the weekday. Moving holidays are worked out for any year. */
+   clock: a holiday greeting on major Canadian and Chinese holidays, otherwise a
+   random line for the time of day, plus the weekday. Moving holidays are worked out for any year. */
 const gIcon = (body, fill) => `<svg class="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 const greetIcons = {
   sunrise: gIcon('<path d="M7 17a5 5 0 0 1 10 0M12 4v4M4.9 9.9l1.4 1.4M19.1 9.9l-1.4 1.4M2 17h2M20 17h2M5 21h14"/>'),
@@ -4736,12 +4736,20 @@ function holidaysOn(t) {
     ['12-31', 'Happy New Year’s Eve!', 'sparkle'],
   ].filter(h => h[0] === md).map(([, text, icon]) => ({ text, icon })).concat(chineseHolidaysOn(t));
 }
+// Everyday greetings: one is picked at random each time the app opens or a new part of the day starts
+const GREETINGS = [
+  { until: 5, icon: 'moon', lines: ['Studying late?', 'Late-night study session?', 'Up a little late?', 'Making the most of the night?', 'Night owl mode?', 'Working through the night?', 'Quiet night, busy mind?'] },
+  { until: 12, icon: 'sunrise', lines: ['Good morning!', 'Ready to begin?', 'A fresh start awaits.', 'Ready for the day?', 'Up and ready?', 'Time to get things going!'] },
+  { until: 18, icon: 'sun', lines: ['Good afternoon!', 'Keeping up the momentum?', 'Making progress?', 'Afternoon productivity time?', 'Halfway through the day!'] },
+  { until: 24, icon: 'moon', lines: ['Good evening!', 'Evening study session?', 'Wrapping up the day?', 'Time to unwind?', 'Settling in for the evening?', 'Making tonight count?'] },
+];
+let greetPick = { key: '', line: '' };   // remembered so the line doesn't change while you use the app
 function greetingFor(t = new Date()) {
-  const hr = t.getHours(), hol = holidaysOn(t);
-  const part = hr < 5 ? 'Studying late?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-  const weekday = t.toLocaleDateString('en-CA', { weekday: 'long' }), date = t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' });
+  const hol = holidaysOn(t), weekday = t.toLocaleDateString('en-CA', { weekday: 'long' });
   if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${weekday}, ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' })}` };
-  return { icon: hr < 5 || hr >= 18 ? 'moon' : hr < 12 ? 'sunrise' : 'sun', title: hr < 5 ? `${part} Happy ${weekday}!` : `${part}, happy ${weekday}!`, sub: date };
+  const part = GREETINGS.find(g => t.getHours() < g.until), key = dayKey(t) + part.until;
+  if (greetPick.key !== key) greetPick = { key, line: part.lines[Math.floor(Math.random() * part.lines.length)] };
+  return { icon: part.icon, title: greetPick.line, sub: `Happy ${weekday} · ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })}` };
 }
 function greetingInner() {
   const g = greetingFor();
