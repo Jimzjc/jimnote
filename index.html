@@ -4608,7 +4608,7 @@ function paintStreak() {
 
 /* ---------- Greeting panel ----------
    The slim panel above everything on the deck list. It uses the device's own
-   clock: a holiday greeting on major Canadian holidays, otherwise the time of
+   clock: a holiday greeting on major Canadian and Chinese holidays, otherwise the time of
    day and the weekday. Moving holidays are worked out for any year. */
 const gIcon = (body, fill) => `<svg class="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
 const greetIcons = {
@@ -4620,6 +4620,9 @@ const greetIcons = {
   flower: gIcon('<circle cx="12" cy="8.5" r="2"/><path d="M12 6.5a2.3 2.3 0 1 1 2 2 2.3 2.3 0 1 1-2 2 2.3 2.3 0 1 1-2-2 2.3 2.3 0 1 1 2-2zM12 13v8M12 19c0-2.5 2-4 5-4 0 2.5-2 4-5 4z"/>'),
   leaf: gIcon('<path d="M12 2l1.8 3.4 2.2-1L15.2 9l2.4-2.1.7 1.5 2.7-.4-1 2.9 1.5.9-4.5 3.8.5 1.8-4.9-.6V22h-1.2v-5.2l-4.9.6.5-1.8-4.5-3.8 1.5-.9-1-2.9 2.7.4.7-1.5L8.8 9 8 4.4l2.2 1z"/>', true),
   tree: gIcon('<path d="M12 3l4.5 6H14l4.5 6h-13L10 9H7.5zM12 15v6"/>'),
+  lantern: gIcon('<path d="M12 1.5V4M8.5 4h7M8.5 16h7M10 16v5M14 16v5M12 16v6M8.5 4C.5 5 .5 15 8.5 16M15.5 4c8 1 8 11 0 12M10.5 4c-3 3.5-3 8.5 0 12M13.5 4c3 3.5 3 8.5 0 12" stroke-width="1.6"/>'),
+  boat: gIcon('<path d="M2 12c1.5 4 4 5 6 5h8c2.5 0 5-1.5 6-7-2 .5-3 2-4 2zM8 12V6M13 12V6M3 21c1.5 0 1.5-1 3-1s1.5 1 3 1 1.5-1 3-1 1.5 1 3 1 1.5-1 3-1 1.5 1 3 1"/>'),
+  bowl: gIcon('<path d="M3 11h18a9 9 0 0 1-6 8.5V21H9v-1.5A9 9 0 0 1 3 11zM9 7c-1-1.5 1-2.5 0-4M14 7c-1-1.5 1-2.5 0-4"/>'),
   gift: gIcon('<path d="M4 12v9h16v-9M3 8h18v4H3zM12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5zM12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5z"/>'),
 };
 // Easter Sunday (Gregorian calendar, anonymous algorithm)
@@ -4628,6 +4631,54 @@ function easterDate(y) {
   const h = (19 * a + b - d - g + 15) % 30, l = (32 + 2 * e + 2 * (c >> 2) - h - c % 4) % 7;
   const m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
   return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+}
+// Lunar festivals per year: Lunar New Year, Dragon Boat, Qixi, Mid-Autumn, Double Ninth (month-day).
+// Written out because the browsers' built-in Chinese calendar has the wrong Lunar New Year in 2027 and 2030.
+// After 2050 these are skipped until more years are added.
+const LUNAR_DAYS = {
+  2026: '2-17 6-19 8-19 9-25 10-18',
+  2027: '2-6 6-9 8-8 9-15 10-8',
+  2028: '1-26 5-28 8-26 10-3 10-26',
+  2029: '2-13 6-16 8-16 9-22 10-16',
+  2030: '2-3 6-5 8-5 9-12 10-5',
+  2031: '1-23 6-24 8-24 10-1 10-24',
+  2032: '2-11 6-12 8-12 9-19 10-12',
+  2033: '1-31 6-1 8-1 9-8 10-1',
+  2034: '2-19 6-20 8-20 9-27 10-20',
+  2035: '2-8 6-10 8-10 9-16 10-9',
+  2036: '1-28 5-30 8-28 10-4 10-27',
+  2037: '2-15 6-18 8-17 9-24 10-17',
+  2038: '2-4 6-7 8-7 9-13 10-7',
+  2039: '1-24 5-27 8-26 10-2 10-26',
+  2040: '2-12 6-14 8-14 9-20 10-14',
+  2041: '2-1 6-3 8-3 9-10 10-3',
+  2042: '1-22 6-22 8-22 9-28 10-22',
+  2043: '2-10 6-11 8-11 9-17 10-11',
+  2044: '1-30 5-31 7-31 10-5 10-29',
+  2045: '2-17 6-19 8-19 9-25 10-18',
+  2046: '2-6 6-8 8-8 9-15 10-8',
+  2047: '1-26 5-29 8-27 10-4 10-27',
+  2048: '2-14 6-15 8-16 9-22 10-16',
+  2049: '2-2 6-4 8-5 9-11 10-5',
+  2050: '1-23 6-23 8-23 9-30 10-24',
+};
+// Qingming and the Winter Solstice follow the sun, not the moon. Usual formula for 2000-2099, in China's time zone.
+const solarTerm = (y, c) => Math.floor((y % 100) * 0.2422 + c) - Math.floor((y % 100) / 4);
+function chineseHolidaysOn(t) {
+  const y = t.getFullYear(), md = (t.getMonth() + 1) + '-' + t.getDate();
+  const [newYear, dragonBoat, qixi, midAutumn, doubleNinth] = (LUNAR_DAYS[y] || '').split(' ');
+  const after = n => { const d = new Date(y, t.getMonth(), t.getDate() - n); return (d.getMonth() + 1) + '-' + d.getDate() === newYear; };   // n days after Lunar New Year?
+  return [
+    [after(-1), 'Happy Lunar New Year’s Eve!', 'lantern'],
+    [after(0), 'Happy Lunar New Year!', 'lantern'],
+    [after(14), 'Happy Lantern Festival!', 'lantern'],
+    [md === '4-' + solarTerm(y, 4.81), 'Have a peaceful Qingming Festival.', 'flower', true],
+    [md === dragonBoat, 'Happy Dragon Boat Festival!', 'boat'],
+    [md === qixi, 'Happy Qixi Festival!', 'heart'],
+    [md === midAutumn, 'Happy Mid-Autumn Festival!', 'moon'],
+    [md === doubleNinth, 'Happy Double Ninth Festival!', 'flower'],
+    [md === '12-' + (solarTerm(y, 21.94) - (y === 2021 ? 1 : 0)), 'Happy Winter Solstice Festival!', 'bowl'],
+  ].filter(h => h[0]).map(([, text, icon, quiet]) => ({ text, icon, quiet: !!quiet }));
 }
 // Holidays on a date as {text, icon, quiet}. "quiet" days get a respectful line, not a cheerful one.
 function holidaysOn(t) {
@@ -4658,13 +4709,13 @@ function holidaysOn(t) {
     ['12-25', 'Merry Christmas!', 'tree'],
     ['12-26', 'Happy Boxing Day!', 'gift'],
     ['12-31', 'Happy New Year’s Eve!', 'sparkle'],
-  ].filter(h => h[0] === md).map(([, text, icon, quiet]) => ({ text, icon, quiet: !!quiet }));
+  ].filter(h => h[0] === md).map(([, text, icon, quiet]) => ({ text, icon, quiet: !!quiet })).concat(chineseHolidaysOn(t));
 }
 function greetingFor(t = new Date()) {
   const hr = t.getHours(), hol = holidaysOn(t);
   const part = hr < 5 ? 'Studying late?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const weekday = t.toLocaleDateString('en-CA', { weekday: 'long' }), date = t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' });
-  if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${hol[0].quiet || hr < 5 ? '' : part + ' · '}${weekday}, ${date}` };
+  if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${hol[0].quiet || hr < 5 ? '' : part + ' · '}${weekday}, ${t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' })}` };
   return { icon: hr < 5 || hr >= 18 ? 'moon' : hr < 12 ? 'sunrise' : 'sun', title: hr < 5 ? `${part} Happy ${weekday}!` : `${part}, happy ${weekday}!`, sub: date };
 }
 function greetingInner() {
