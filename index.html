@@ -939,6 +939,7 @@ function renderDashboard() {
         <p class="text-lg font-medium">${folder ? 'This folder is empty' : 'No decks yet'}</p>
         <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}`;
 
+  if (!folder) { wireWeather(); loadWeather(); }
   const q = sel => $app.querySelectorAll(sel);
   q('[data-up]').forEach(b => b.onclick = () => { currentFolder = null; render(); });
   document.getElementById('sort').onchange = e => {
@@ -4671,16 +4672,120 @@ function greetingInner() {
   return `<span class="shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
     <div class="min-w-0"><p class="text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</p><p class="text-sm opacity-70">${g.sub}</p></div>`;
 }
-const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="flex items-center gap-4 rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 px-5 py-4 mb-4">${greetingInner()}</section>`;
+const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="flex items-center gap-4 rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 px-5 py-4 mb-4"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></section>`;
 // Keep it right when the page stays open into the evening or past midnight
 let greetShown = '';
 function refreshGreeting() {
-  const now = JSON.stringify(greetingFor()), el = document.getElementById('greeting');
+  const now = JSON.stringify(greetingFor()), el = document.getElementById('greettext');
   if (el && now !== greetShown) el.innerHTML = greetingInner();
   greetShown = now;
+  if (el) loadWeather();
 }
 setInterval(refreshGreeting, 30000);
 document.addEventListener('visibilitychange', refreshGreeting);
+
+/* ---------- Local weather (right side of the greeting panel) ----------
+   Current conditions as an icon, plus today's high and low in °C, from
+   Open-Meteo (free, no key). Nothing is requested until you tap "Show
+   weather" and share your location or type a city. The location is rounded to
+   about 1 km, stays in this browser, and is sent only to Open-Meteo.
+   Saved as 'deckly:weather' = {loc: {lat, lon, name, geo}, data: {hi, lo, now, code, day}, at}. */
+const WXKEY = 'deckly:weather', WX_FRESH = 30 * 60000, WX_RETRY = 5 * 60000;
+let wx = readJSON(WXKEY, {}), wxBusy = false, wxFailed = 0;
+const saveWx = () => { try { localStorage.setItem(WXKEY, JSON.stringify(wx)); } catch (e) {} };
+const wxToday = () => !!(wx.data && wx.at && dayKey(wx.at) === dayKey());   // yesterday's high and low are never shown
+const wxCloud = '<path d="M7 16a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 7a4.5 4.5 0 0 1-.5 9z"/>';
+const wxPartCloud = '<path d="M9 20a3.5 3.5 0 0 1-.4-6.98A5 5 0 0 1 18 13.5a3.3 3.3 0 0 1-.5 6.5z"/>';
+const wxIcons = {
+  clear: greetIcons.sun, night: greetIcons.moon,
+  partly: gIcon('<path d="M5.5 12.5A4 4 0 1 1 12 8M8 1.5V3M2.7 3.7l1.1 1.1M1 9.5h1.5M13.3 3.7l-1.1 1.1"/>' + wxPartCloud),
+  partlyNight: gIcon('<path d="M4.5 12.5A5 5 0 0 1 8 3a4 4 0 0 0 5 5"/>' + wxPartCloud),
+  cloud: gIcon(wxCloud),
+  fog: gIcon(wxCloud + '<path d="M4 20h10M17 20h3"/>'),
+  rain: gIcon(wxCloud + '<path d="M8 19l-1 3M13 19l-1 3M18 19l-1 3"/>'),
+  snow: gIcon(wxCloud + '<path d="M8 20h.01M12 22h.01M16 20h.01"/>'),
+  storm: gIcon('<path d="M7 16a4 4 0 0 1-.6-7.96A6 6 0 0 1 18 7a4.5 4.5 0 0 1-.5 9M13 12l-3 5h4l-3 5"/>'),
+};
+// WMO weather code -> [icon, words]
+function wxLook(code, day) {
+  if (code === 0) return [day ? 'clear' : 'night', 'Clear'];
+  if (code <= 2) return [day ? 'partly' : 'partlyNight', code === 1 ? 'Mostly clear' : 'Partly cloudy'];
+  if (code === 45 || code === 48) return ['fog', 'Fog'];
+  if (code >= 95) return ['storm', 'Thunderstorm'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['snow', 'Snow'];
+  if (code >= 51 && code <= 57) return ['rain', 'Drizzle'];
+  if (code >= 61 && code <= 82) return ['rain', 'Rain'];
+  return ['cloud', 'Cloudy'];
+}
+function weatherInner() {
+  const btn = 'rounded-lg px-2 py-1 -my-1 hover:bg-black/5 dark:hover:bg-white/10 transition-colors';
+  if (wx.loc && wxToday()) {
+    const w = wx.data, [ic, words] = wxLook(w.code, w.day), deg = n => Math.round(n) + '°';
+    const about = `${wx.loc.name || 'Your location'}: ${words}, ${deg(w.now)}C now. High ${deg(w.hi)}, low ${deg(w.lo)}.`;
+    return `<div class="flex flex-col items-center"><button data-wx="place" class="${btn} flex items-center gap-2.5" title="${esc(about)} Click to change the location." aria-label="${esc(about)} Change location">
+        <span class="text-brand dark:text-brand-light">${wxIcons[ic].replace('w-6 h-6', 'w-8 h-8')}</span>
+        <span class="text-sm leading-tight tabular-nums text-left"><span class="block font-bold">H ${deg(w.hi)}</span><span class="block opacity-70">L ${deg(w.lo)}</span></span></button>
+      <a href="https://open-meteo.com/" target="_blank" rel="noopener" class="text-[10px] leading-none opacity-60 hover:underline mt-1.5">Open-Meteo</a></div>`;
+  }
+  if (wxBusy) return '<span class="text-sm opacity-60">Weather…</span>';
+  return `<button data-wx="${wx.loc ? 'retry' : 'start'}" class="${btn} text-sm font-medium text-brand dark:text-brand-light">${wx.loc ? 'Retry weather' : 'Show weather'}</button>`;
+}
+function paintWeather() {
+  const el = document.getElementById('weather');
+  if (el) { el.innerHTML = weatherInner(); wireWeather(); }
+}
+function wireWeather() {
+  const b = document.querySelector('#weather [data-wx]');
+  if (b) b.onclick = () => ({ start: locateWeather, retry: () => loadWeather(true), place: askCity })[b.dataset.wx]();
+}
+async function getJSON(url) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 10000);
+  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+const whereAmI = () => new Promise((ok, no) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition(p => ok({ lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), geo: true }), no, { timeout: 10000, maximumAge: WX_FRESH })
+  : no(new Error('No geolocation')));
+function setWxPlace(loc) { wx = { loc }; saveWx(); return loadWeather(true); }
+async function locateWeather() {
+  if (wxBusy) return;
+  wxBusy = true; paintWeather();
+  let loc = null;
+  try { loc = await whereAmI(); } catch (e) {}
+  wxBusy = false; paintWeather();
+  return loc ? setWxPlace(loc) : askCity('Couldn’t get your location. Which city are you in?');
+}
+async function askCity(title) {
+  const name = await askText(typeof title === 'string' ? title : 'Weather for which city? Leave it empty to use your location.', wx.loc && wx.loc.name || '', 'Show weather', 'City, for example Vancouver');
+  if (name === null) return;
+  if (!name.trim()) return typeof title === 'string' ? undefined : locateWeather();
+  // "Victoria, BC": search the city, then prefer a match whose province or country fits the rest
+  const [city, ...rest] = name.split(',').map(x => x.trim()), hint = fold(rest.join(' '));
+  const prov = { bc: 'british columbia', ab: 'alberta', sk: 'saskatchewan', mb: 'manitoba', on: 'ontario', qc: 'quebec', nb: 'new brunswick', ns: 'nova scotia', pe: 'prince edward island', pei: 'prince edward island', nl: 'newfoundland and labrador', yt: 'yukon', nt: 'northwest territories', nu: 'nunavut' };
+  const want = prov[hint] || hint;
+  try {
+    const found = (await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=20&language=en&format=json`)).results || [];
+    const hit = want ? found.find(f => fold([f.admin1, f.country, f.country_code].join(' ')).includes(want)) : found[0];
+    if (!hit) return notify(`Couldn’t find “${name.trim()}”. Check the spelling, or try just the city name.`);
+    await setWxPlace({ lat: hit.latitude, lon: hit.longitude, name: [hit.name, hit.admin1 || hit.country].filter(Boolean).join(', ') });
+  } catch (e) { notify('Couldn’t look up that city. Check your connection and try again.'); }
+}
+async function loadWeather(force = false) {
+  if (!wx.loc || wxBusy) return;
+  if (!force && ((wxToday() && Date.now() - wx.at < WX_FRESH) || Date.now() - wxFailed < WX_RETRY)) return;
+  wxBusy = true; if (!wxToday()) paintWeather();
+  try {
+    // Follow you when you travel, but only if the browser won't ask for permission again
+    if (wx.loc.geo && !force && navigator.permissions) {
+      try { if ((await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') wx.loc = await whereAmI(); } catch (e) {}
+    }
+    const j = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${wx.loc.lat}&longitude=${wx.loc.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+    const data = { hi: j.daily.temperature_2m_max[0], lo: j.daily.temperature_2m_min[0], now: j.current.temperature_2m, code: j.current.weather_code, day: !!j.current.is_day };
+    if (![data.hi, data.lo, data.now, data.code].every(Number.isFinite)) throw new Error('Incomplete weather');
+    wx.data = data; wx.at = Date.now(); wxFailed = 0; saveWx();
+  } catch (e) { wxFailed = Date.now(); }
+  wxBusy = false; paintWeather();
+}
 
 // Today panel at the top of the deck list: goal ring, a plain-language status, and 18 weeks of activity
 function heroHTML() {
