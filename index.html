@@ -901,6 +901,7 @@ function renderDashboard() {
   const empty = !deckList.length && !folderList.length;
 
   $app.innerHTML = `
+    ${!folder ? greetingHTML() : ''}
     ${!folder && decks.length ? heroHTML() : ''}
     ${folder ? `<button data-up class="${btnGhost} !py-2 mb-4">${icon.left} All decks</button>` : ''}
     <div class="flex items-end justify-between gap-4 mb-6 flex-wrap">
@@ -4604,12 +4605,88 @@ function paintStreak() {
   el.title = n ? `You've studied ${n} day${n === 1 ? '' : 's'} in a row` : 'Review a card today to start a streak';
 }
 
+/* ---------- Greeting panel ----------
+   The slim panel above everything on the deck list. It uses the device's own
+   clock: a holiday greeting on major Canadian holidays, otherwise the time of
+   day and the weekday. Moving holidays are worked out for any year. */
+const gIcon = (body, fill) => `<svg class="w-6 h-6" viewBox="0 0 24 24" aria-hidden="true" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'}>${body}</svg>`;
+const greetIcons = {
+  sunrise: gIcon('<path d="M7 17a5 5 0 0 1 10 0M12 4v4M4.9 9.9l1.4 1.4M19.1 9.9l-1.4 1.4M2 17h2M20 17h2M5 21h14"/>'),
+  sun: gIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: gIcon('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  sparkle: gIcon('<path d="M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5"/>'),
+  heart: gIcon('<path d="M12 20.5S3.5 15.5 3.5 9.3A4.6 4.6 0 0 1 12 6.9a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.2-8.5 11.2z"/>'),
+  flower: gIcon('<circle cx="12" cy="8.5" r="2"/><path d="M12 6.5a2.3 2.3 0 1 1 2 2 2.3 2.3 0 1 1-2 2 2.3 2.3 0 1 1-2-2 2.3 2.3 0 1 1 2-2zM12 13v8M12 19c0-2.5 2-4 5-4 0 2.5-2 4-5 4z"/>'),
+  leaf: gIcon('<path d="M12 2l1.8 3.4 2.2-1L15.2 9l2.4-2.1.7 1.5 2.7-.4-1 2.9 1.5.9-4.5 3.8.5 1.8-4.9-.6V22h-1.2v-5.2l-4.9.6.5-1.8-4.5-3.8 1.5-.9-1-2.9 2.7.4.7-1.5L8.8 9 8 4.4l2.2 1z"/>', true),
+  tree: gIcon('<path d="M12 3l4.5 6H14l4.5 6h-13L10 9H7.5zM12 15v6"/>'),
+  gift: gIcon('<path d="M4 12v9h16v-9M3 8h18v4H3zM12 8v13M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5zM12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5z"/>'),
+};
+// Easter Sunday (Gregorian calendar, anonymous algorithm)
+function easterDate(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25);
+  const h = (19 * a + b - d - g + 15) % 30, l = (32 + 2 * e + 2 * (c >> 2) - h - c % 4) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  return new Date(y, Math.floor(n / 31) - 1, n % 31 + 1);
+}
+// Holidays on a date as {text, icon, quiet}. "quiet" days get a respectful line, not a cheerful one.
+function holidaysOn(t) {
+  const y = t.getFullYear(), md = (t.getMonth() + 1) + '-' + t.getDate();
+  const nth = (month, weekday, n) => month + '-' + (1 + (weekday - new Date(y, month - 1, 1).getDay() + 7) % 7 + 7 * (n - 1));
+  const easter = easterDate(y), goodFriday = new Date(y, easter.getMonth(), easter.getDate() - 2);
+  const key = d => (d.getMonth() + 1) + '-' + d.getDate();
+  return [
+    ['1-1', 'Happy New Year!', 'sparkle'],
+    ['2-14', 'Happy Valentine’s Day!', 'heart'],
+    [nth(2, 1, 3), 'Happy Family Day!', 'heart'],
+    ['3-17', 'Happy St. Patrick’s Day!', 'sparkle'],
+    [key(goodFriday), 'Have a peaceful Good Friday.', 'flower', true],
+    [key(easter), 'Happy Easter!', 'flower'],
+    [nth(5, 0, 2), 'Happy Mother’s Day!', 'flower'],
+    ['5-' + (24 - (new Date(y, 4, 24).getDay() + 6) % 7), 'Happy Victoria Day!', 'leaf'],   // the Monday before May 25
+    [nth(6, 0, 3), 'Happy Father’s Day!', 'heart'],
+    ['6-21', 'Happy National Indigenous Peoples Day!', 'sun'],
+    ['6-24', 'Happy Saint-Jean-Baptiste Day!', 'sparkle'],
+    ['7-1', 'Happy Canada Day!', 'leaf'],
+    [nth(8, 1, 1), 'Happy Civic Holiday!', 'sun'],
+    [nth(9, 1, 1), 'Happy Labour Day!', 'leaf'],
+    ['9-30', 'Today is the National Day for Truth and Reconciliation.', 'heart', true],
+    [nth(10, 1, 2), 'Happy Thanksgiving!', 'leaf'],
+    ['10-31', 'Happy Halloween!', 'moon'],
+    ['11-11', 'Remembrance Day. Lest we forget.', 'flower', true],
+    ['12-24', 'Happy Christmas Eve!', 'tree'],
+    ['12-25', 'Merry Christmas!', 'tree'],
+    ['12-26', 'Happy Boxing Day!', 'gift'],
+    ['12-31', 'Happy New Year’s Eve!', 'sparkle'],
+  ].filter(h => h[0] === md).map(([, text, icon, quiet]) => ({ text, icon, quiet: !!quiet }));
+}
+function greetingFor(t = new Date()) {
+  const hr = t.getHours(), hol = holidaysOn(t);
+  const part = hr < 5 ? 'Studying late?' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  const weekday = t.toLocaleDateString('en-CA', { weekday: 'long' }), date = t.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' });
+  if (hol.length) return { icon: hol[0].icon, title: hol.map(h => h.text).join(' '), sub: `${hol[0].quiet || hr < 5 ? '' : part + ' · '}${weekday}, ${date}` };
+  return { icon: hr < 5 || hr >= 18 ? 'moon' : hr < 12 ? 'sunrise' : 'sun', title: hr < 5 ? `${part} Happy ${weekday}!` : `${part}, happy ${weekday}!`, sub: date };
+}
+function greetingInner() {
+  const g = greetingFor();
+  return `<span class="shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
+    <div class="min-w-0"><p class="text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</p><p class="text-sm opacity-70">${g.sub}</p></div>`;
+}
+const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="flex items-center gap-4 rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 px-5 py-4 mb-4">${greetingInner()}</section>`;
+// Keep it right when the page stays open into the evening or past midnight
+let greetShown = '';
+function refreshGreeting() {
+  const now = JSON.stringify(greetingFor()), el = document.getElementById('greeting');
+  if (el && now !== greetShown) el.innerHTML = greetingInner();
+  greetShown = now;
+}
+setInterval(refreshGreeting, 30000);
+document.addEventListener('visibilitychange', refreshGreeting);
+
 // Today panel at the top of the deck list: goal ring, a plain-language status, and 18 weeks of activity
 function heroHTML() {
   const today = dayTotal(dayKey()), st = streak(), due = dueCards().length;
   const seen = new Set(); let total = 0, mast = 0;
   decks.forEach(d => d.cards.forEach(c => { const k = cardKey(c); if (seen.has(k)) return; seen.add(k); total++; if (mState(c) === 'mastered') mast++; }));
-  const hr = new Date().getHours(), greet = hr < 5 ? 'Studying late' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const left = Math.max(0, goal - today);
   const line = left ? `${left} more card${left === 1 ? '' : 's'} to reach today’s goal.` : 'Today’s goal is done. Anything more is a bonus.';
   const R = 40, C = 2 * Math.PI * R, off = C * (1 - Math.min(1, today / goal));
@@ -4629,7 +4706,7 @@ function heroHTML() {
         <div class="absolute inset-0 flex flex-col items-center justify-center leading-none"><span class="text-2xl font-bold tabular-nums">${today}</span><span class="text-xs opacity-60 mt-1">of ${goal}</span></div>
       </div>
       <div class="min-w-0">
-        <h2 class="text-2xl font-bold tracking-tight">${greet}.</h2>
+        <h2 class="text-2xl font-bold tracking-tight">Today’s progress</h2>
         <p class="opacity-75 mt-1">${line} You’ve mastered ${mast} of ${total} cards.</p>
         <p class="text-sm opacity-60 mt-1">Cards come back on a schedule: 1 day, then 3 days, then every 7 days after each right answer. A card counts as mastered once you’ve recalled it over several days.</p>
         <div class="flex flex-wrap gap-2 mt-3">
