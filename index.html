@@ -634,12 +634,651 @@ function openSync() {
   if (off) off.onclick = () => { setSync(null); setMsg('Disconnected. Your decks stay on this device.'); close(); };
 }
 
+/* =====================================================================
+   SEASONAL EFFECT (deck page only)
+   Winter snow, spring petals, summer leaves and fall maple leaves: a few at a
+   time, on one fixed canvas. On a wide screen they drift BEHIND the cards; on a
+   phone the cards fill the screen, so they pass faintly in front instead (taps
+   go straight through). What reaches the greeting panel piles up along its top
+   edge on a second small canvas, and a swipe or the mouse brushes it off.
+
+   JimNote and Haorannote share this code. SEASON_STYLE picks the look and
+   SEASON_EDGE the thing pieces land on (one panel, or the top row of cards):
+     natural  petals and leaves are little curled 3D surfaces, turned and lit in
+              code once per pose and kept in a sprite sheet
+     pixel    pixel art; it turns freely in the air and lands square on the grid
+
+   Below, "panel" means whatever SEASON_EDGE returns.
+   The pile is kept when the page redraws, changes width or visits a folder.
+   Season follows the date unless one is chosen in the ⋯ menu.
+   Saved as 'deckly:season' = auto | winter | spring | summer | fall,
+   and 'deckly:seasonon' = 0 when off.
+   Nothing runs with reduced motion on, on other pages, or behind a pop-up.
+   ===================================================================== */
+const SEASONS = { auto: 'Auto', winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
+const SEASON_WORDS = { winter: 'light snow', spring: 'cherry petals', summer: 'green leaves', fall: 'maple leaves' };
+const SEASON_STYLE = 'natural';
+const SEASON_EDGE = () => document.getElementById('greeting');
+const seasonFx = (() => {
+  const PI = Math.PI, TAU = PI * 2, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => a - TAU * Math.round(a / TAU), ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+  const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+  // per = pieces per square pixel of screen (about a tenth of a full snowfall), size = radius in px, v = fall speed, sway = side-to-side speed,
+  // spin = share that tumble instead of gliding, deep = tallest pile, room = panel width per piece in a full pile, lie = how far pieces tip back when they lie down
+  const CFG = {
+    winter: { per: 1.15e-4, size: [2.2, 3.7], v: [20, 40], sway: 7 },
+    spring: { per: 4.8e-5, size: [5.6, 7.8], v: [18, 27], sway: 17, spin: .5, deep: 14, room: 4.2, pixelRoom: 3.4, lie: [.8, 1.08], dusk: ['#c4718f', '#8a3f5d'] },
+    summer: { per: 3.1e-5, size: [8, 11], v: [21, 31], sway: 24, spin: .22, deep: 17, room: 6.2, pixelRoom: 5.6, lie: [.9, 1.16], dusk: ['#2f5f38', '#1d4028'] },
+    fall:   { per: 3.1e-5, size: [9, 12.5], v: [21, 32], sway: 25, spin: .22, deep: 19, room: 7, pixelRoom: 6.4, lie: [.86, 1.13], dusk: ['#8a3a1c', '#5a2212'] }
+  };
+  const WIND = 9, THICK = 13, COL = 3;       // slight wind (px/s), deepest snow, column width of the snow
+  const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  let choice = get('deckly:season', 'auto'), style = SEASON_STYLE, on = get('deckly:seasonon', '1') !== '0';
+  if (!Object.hasOwn(SEASONS, choice)) choice = 'auto';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const byDate = () => ['winter', 'spring', 'summer', 'fall'][Math.floor(((new Date().getMonth() + 1) % 12) / 3)];
+  const current = () => choice === 'auto' ? byDate() : choice;
+  const isDark = () => document.documentElement.classList.contains('dark');
+
+  // Screen density: D for the pile, S for the full-screen canvas. T is one art pixel: always a whole number of screen pixels, so pixel art stays sharp at any zoom.
+  let dpr = 0, D = 1, S = 1, T = 2, PAD = 46, MX = 14, made = {};
+  function tune() {
+    const d = window.devicePixelRatio || 1; if (d === dpr) return false;
+    dpr = d; D = d < 2 ? d * 2 : Math.min(4, d); S = Math.min(2, d); T = Math.round(2 * d) / d; PAD = T * 23; MX = T * 7; made = {}; return true;
+  }
+  tune();
+
+  /* =============== NATURAL ===============
+     Each kind is painted flat once, then treated as a thin curved surface. A pose (which way it
+     points, how far it tips) is drawn by turning every dot of the painting in 3D and lighting it. */
+  const POSES = 48, TURNS = [26, 63, 91, 122, 207, 244, 270, 303].map(a => a * PI / 180), LIGHT = [-.4, -.7, .59];
+  const curve = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); };
+  const mottle = (g, seed, colors, n, a) => {          // faint uneven patches, so no surface is one flat colour
+    let s = seed; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) { const x = r() * 2 - 1, y = r() * 2 - 1, q = .08 + r() * .26, k = g.createRadialGradient(x, y, 0, x, y, q); k.addColorStop(0, colors[i % colors.length]); k.addColorStop(1, colors[i % colors.length] + '00'); g.globalAlpha = a; g.fillStyle = k; g.beginPath(); g.arc(x, y, q, 0, TAU); g.fill(); }
+    g.globalAlpha = 1;
+  };
+  const paintPetal = ({ base, mid, tip, lop = 0, wide = 1 }) => g => {
+    const p = new Path2D(); p.moveTo(0, .96);
+    p.bezierCurveTo(-.36 * wide, .7, (-.94 + lop) * wide, .02, -.68 * wide, -.58); p.bezierCurveTo(-.56 * wide, -.9, -.24, -.98, -.13, -.86); p.quadraticCurveTo(-.05, -.78, 0, -.66);
+    p.quadraticCurveTo(.07, -.8, .17, -.88); p.bezierCurveTo(.3, -.98, .6 * wide, -.86, .7 * wide, -.54); p.bezierCurveTo((.94 + lop) * wide, .06, .34 * wide, .7, 0, .96);
+    const k = g.createRadialGradient(0, 1, .05, 0, .5, 1.6); k.addColorStop(0, base); k.addColorStop(.34, mid); k.addColorStop(1, tip); g.fillStyle = k; g.fill(p);
+    g.save(); g.clip(p); g.strokeStyle = base; g.lineCap = 'round'; g.lineWidth = .03; g.globalAlpha = .28;
+    for (const a of [-.5, -.24, 0, .24, .5]) { g.beginPath(); g.moveTo(0, .9); g.quadraticCurveTo(a * .55, .2, a, -.5); g.stroke(); } g.restore();
+  };
+  const paintBlossom = ({ base, mid, tip }) => g => {
+    for (let i = 0; i < 5; i++) {
+      g.save(); g.rotate(i * TAU / 5 + .2); g.translate(0, -.5); g.scale(.5, .5);
+      const p = new Path2D(); p.moveTo(0, .96); p.bezierCurveTo(-.5, .7, -1.05, 0, -.74, -.6); p.bezierCurveTo(-.56, -.94, -.2, -1, -.1, -.86); p.lineTo(0, -.72); p.lineTo(.1, -.86); p.bezierCurveTo(.2, -1, .56, -.94, .74, -.6); p.bezierCurveTo(1.05, 0, .5, .7, 0, .96);
+      const k = g.createRadialGradient(0, 1, .05, 0, .4, 1.6); k.addColorStop(0, base); k.addColorStop(.4, mid); k.addColorStop(1, tip); g.fillStyle = k; g.fill(p); g.strokeStyle = base; g.globalAlpha = .35; g.lineWidth = .05; g.stroke(p); g.restore();
+    }
+    g.lineCap = 'round'; for (let i = 0; i < 9; i++) { const a = i * TAU / 9, q = .2 + (i % 3) * .05; g.strokeStyle = '#d9688f'; g.lineWidth = .025; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * q, Math.sin(a) * q); g.stroke(); g.fillStyle = '#e9b44c'; g.beginPath(); g.arc(Math.cos(a) * q, Math.sin(a) * q, .04, 0, TAU); g.fill(); }
+    g.fillStyle = '#cf5a86'; g.beginPath(); g.arc(0, 0, .09, 0, TAU); g.fill();
+  };
+  const paintLeaf = ({ deep, lit, rib, stem, bend, wide, seed, spots }) => g => {
+    const N = 40, at = t => [bend * Math.sin(t * PI) * .5, .66 - t * 1.64], half = t => wide * Math.pow(Math.sin(PI * Math.pow(t, .72)), .9) * (1 - t * .2);
+    const side = (s, k) => Array.from({ length: N + 1 }, (_, i) => { const t = i / N, [x, y] = at(t), nick = .012 * Math.sin(t * 60); return [x + s * (half(t) * k + nick * Math.sin(t * PI)), y - half(t) * .16]; });
+    const spine = Array.from({ length: N + 1 }, (_, i) => at(i / N)), L = side(-1, 1.03), Rr = side(1, .95).reverse();
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = stem; g.lineWidth = .085; g.beginPath(); g.moveTo(...at(.05)); g.quadraticCurveTo(-bend * .15, .8, -bend * .4 + .05, .97); g.stroke();
+    curve(g, [...L, ...Rr]); const k = g.createLinearGradient(-.4, .7, .35, -1); k.addColorStop(0, deep); k.addColorStop(1, lit); g.fillStyle = k; g.fill();
+    g.save(); g.clip(); mottle(g, seed, spots, 16, .3); g.restore();
+    curve(g, [...spine, ...Rr]); g.fillStyle = 'rgba(10,45,24,.10)'; g.fill();
+    g.strokeStyle = rib; g.globalAlpha = .42; g.lineWidth = .026;
+    for (let t = .13; t < .86; t += .1) for (const s of [-1, 1]) { const [x, y] = at(t), h = half(Math.min(1, t + .13)); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + s * h * .45, y - .07, x + s * h * .86, y - .24); g.stroke(); }
+    g.globalAlpha = .8; g.lineWidth = .045; curve(g, spine.slice(0, -2)); g.stroke(); g.globalAlpha = 1;
+  };
+  // one side of a maple leaf from the top tip to the stem: tip, hollow, tip, hollow, ...
+  const LOBES = [[0, -1], [.045, -.83], [.17, -.74], [.1, -.62], [.2, -.55], [.1, -.06], [.4, -.6], [.47, -.52], [.56, -.63], [.62, -.55], [.86, -.6], [.69, -.44], [.76, -.37], [.68, -.33], [.8, -.2], [.3, -.12], [.66, .07], [.52, .08], [.5, .2], [.4, .18], [.37, .31], [.16, .2], [.02, .3]];
+  const paintMaple = ({ heart, body, rim, rib, stem, bend, lop, seed, spots }) => g => {
+    const at = ([x, y], s) => { const q = s * x * (s > 0 ? 1 - lop : 1 + lop * .4); return [q + bend * (y - .3) ** 2 * .28, y + q * q * .05 * s]; };
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = stem; g.lineWidth = .07; g.beginPath(); g.moveTo(...at([0, .2], 1)); g.quadraticCurveTo(.03 - bend * .1, .62, .13 - bend * .42, .98); g.stroke();
+    const p = new Path2D(); p.moveTo(...at(LOBES[0], 1));
+    for (let i = 1; i < LOBES.length; i += 2) p.quadraticCurveTo(...at(LOBES[i], 1), ...at(LOBES[i + 1], 1));
+    p.lineTo(...at(LOBES[LOBES.length - 1], -1)); for (let i = LOBES.length - 1; i > 0; i -= 2) p.quadraticCurveTo(...at(LOBES[i - 1], -1), ...at(LOBES[i - 2], -1)); p.closePath();
+    const k = g.createRadialGradient(0, .16, .04, 0, -.05, 1.02); k.addColorStop(0, heart); k.addColorStop(.48, body); k.addColorStop(1, rim); g.fillStyle = k; g.fill(p);
+    g.save(); g.clip(p); mottle(g, seed, spots, 26, .4); g.restore();
+    g.strokeStyle = rib;
+    for (const [x, y, w, kids] of [[0, -.9, .046, [[.13, -.72, .45], [.16, -.53, .3]]], [.78, -.55, .04, [[.54, -.58, .55], [.74, -.25, .5]]], [.6, .06, .03, [[.42, .24, .4]]]]) for (const s of x ? [1, -1] : [1]) {
+      const o = at([0, .24], 1), m = at([x, y], s), c = [o[0] + (m[0] - o[0]) * .44, o[1] + (m[1] - o[1]) * .56];
+      g.globalAlpha = .62; g.lineWidth = w; g.beginPath(); g.moveTo(...o); g.quadraticCurveTo(...c, ...m); g.stroke();
+      g.globalAlpha = .4; g.lineWidth = .022; for (const [u, v, f] of kids) for (const z of x ? [s] : [1, -1]) { const e = at([u, v], z); g.beginPath(); g.moveTo(o[0] + (m[0] - o[0]) * f, o[1] + (m[1] - o[1]) * (f + .08)); g.lineTo(...e); g.stroke(); }
+    }
+    g.globalAlpha = 1;
+  };
+  // [painter, how common, how it curls, underside colour]
+  const NATURAL = {
+    spring: [
+      [paintPetal({ base: '#e07ba0', mid: '#f5bfd1', tip: '#fdeaf0', lop: .05 }), 4, { cup: .34, bend: .2, twist: .1 }, '#fbe3ea'],
+      [paintPetal({ base: '#d9678f', mid: '#f0a4bd', tip: '#fad5e0', lop: -.07, wide: .92 }), 3, { cup: .42, bend: .12, twist: -.16 }, '#f8d3de'],
+      [paintPetal({ base: '#e995b2', mid: '#f9d2de', tip: '#fff4f7', wide: 1.05 }), 3, { cup: .26, bend: .3, twist: .06 }, '#fdeef3'],
+      [paintBlossom({ base: '#de7d9f', mid: '#f6c3d3', tip: '#fdeef3' }), 1, { cup: .3, bend: .3 }, '#f6d5df']],
+    summer: [
+      [paintLeaf({ deep: '#2c7443', lit: '#69ad5e', rib: '#cfe8b8', stem: '#5d8f4a', bend: .3, wide: .42, seed: 7, spots: ['#8cc26a', '#1f6339'] }), 4, { fold: .3, bend: .2, twist: .12 }, '#a9c99a'],
+      [paintLeaf({ deep: '#4d8a37', lit: '#9cc862', rib: '#e6f2be', stem: '#789a48', bend: -.34, wide: .37, seed: 19, spots: ['#b9d877', '#3f7a33'] }), 3, { fold: .34, bend: .26, twist: -.14 }, '#c3d8a2'],
+      [paintLeaf({ deep: '#22684a', lit: '#4c9a69', rib: '#b5dcb4', stem: '#4d845a', bend: .1, wide: .47, seed: 31, spots: ['#69ae78', '#1a573f'] }), 3, { fold: .26, bend: .16, twist: .08 }, '#9cc2a4'],
+      [paintLeaf({ deep: '#3b8246', lit: '#83ba5c', rib: '#d8ecb6', stem: '#6b9549', bend: -.14, wide: .3, seed: 43, spots: ['#a0cc6c', '#2f7140'] }), 2, { fold: .38, bend: .34, twist: .1 }, '#b4d09c']],
+    fall: [
+      [paintMaple({ heart: '#eeb04e', body: '#d8622f', rim: '#b8391f', rib: '#f6cf86', stem: '#8c4a2a', bend: .28, lop: .1, seed: 5, spots: ['#f0a03e', '#a82f1c'] }), 4, { cup: .2, bend: .24, twist: .1, wave: .035 }, '#e0a878'],
+      [paintMaple({ heart: '#f7d877', body: '#eba63c', rim: '#d27a2a', rib: '#fbe9ad', stem: '#a0682c', bend: -.32, lop: .06, seed: 17, spots: ['#f9cf5c', '#cf6a28'] }), 3, { cup: .24, bend: .18, twist: -.12, wave: .035 }, '#eccb92'],
+      [paintMaple({ heart: '#d9793a', body: '#b63a26', rim: '#8e261d', rib: '#eba76a', stem: '#6e2f1e', bend: .1, lop: .16, seed: 29, spots: ['#cf5a2c', '#7c1f1a'] }), 3, { cup: .16, bend: .3, twist: .08, wave: .04 }, '#cf8d72'],
+      [paintMaple({ heart: '#f2c765', body: '#df8534', rim: '#c1542a', rib: '#f8dc97', stem: '#94552b', bend: -.12, lop: .12, seed: 41, spots: ['#f0b04a', '#b7452a'] }), 3, { cup: .22, bend: .22, twist: -.06, wave: .035 }, '#e6b683'],
+      [paintLeaf({ deep: '#cf8428', lit: '#f0c050', rib: '#fbe6a8', stem: '#9a6a30', bend: .22, wide: .45, seed: 53, spots: ['#f7d774', '#b96a24'] }), 1, { fold: .3, bend: .26, twist: .12 }, '#edd09a']]
+  };
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  function naturalSet() {
+    const s = current(), key = 'natural' + s; if (made[key]) return made[key];
+    const R = Math.ceil(CFG[s].size[1] * Math.min(D, 2.5)), N = Math.ceil(R * 6.2), C = 2 * Math.ceil(R * 1.22) + 2;
+    const load = function* (kind) {                   // paint it flat, then note where every dot sits on the curled surface and which way it faces
+      const c = newCanvas(N, N), g = c.getContext('2d', { willReadFrequently: true }), q = N / 2.12, { cup = 0, fold = 0, bend = 0, twist = 0, wave = 0 } = kind.curl; g.translate(N / 2, N / 2); g.scale(q, q); kind.art(g);
+      const d = g.getImageData(0, 0, N, N).data, dots = new Float32Array(N * N * 10); let n = 0; yield;
+      for (let j = 0; j < N; j++) { if (j % 20 === 19) yield; for (let i = 0; i < N; i++) {
+        const o = (j * N + i) * 4, a = d[o + 3]; if (a < 12) continue;
+        const u = (i + .5 - N / 2) / q, v = (j + .5 - N / 2) / q, m = Math.sqrt(u * u + .012), w = wave * Math.cos(5 * v + 4 * u);
+        const zu = 2 * cup * u + fold * u / m + twist * v + 4 * w, zv = 2 * bend * (v + .1) + twist * u + 5 * w, l = Math.hypot(zu, zv, 1);
+        dots[n++] = u; dots[n++] = v; dots[n++] = cup * u * u + fold * m + bend * (v + .1) ** 2 + twist * u * v + wave * Math.sin(5 * v + 4 * u) - (cup + bend) * .12 - fold * .2;
+        dots[n++] = -zu / l; dots[n++] = -zv / l; dots[n++] = 1 / l; dots[n++] = d[o]; dots[n++] = d[o + 1]; dots[n++] = d[o + 2]; dots[n++] = a / 255;
+      } }
+      kind.dots = dots.slice(0, n);
+    };
+    const all = NATURAL[s].map(([art, many, curl, under]) => ({ art, many, curl, under: rgb(under), poses: new Map(), dots: null }));
+    return made[key] = { R, C, load, all, kinds: all.flatMap(k => Array(k.many).fill(k)), soft: s === 'spring' ? .86 : .7, B: C * 2, buf: new Float32Array(C * C * 16), depth: new Float32Array(C * C * 4), dusk: rgb(CFG[s].dusk[1]), rest: { sheets: [], n: 0 }, air: { sheets: [], n: 0, max: 3 } };      // petals let light through
+  }
+  // Sprite sheets: poses a piece can rest in are kept; the rest share three sheets, oldest replaced first
+  function slot(set, pool, freed) {
+    const per = Math.floor(1024 / set.C), full = per * per, room = pool.max ? full * pool.max : Infinity, i = pool.n++ % room, k = i / full | 0;
+    if (!pool.sheets[k]) { const c = newCanvas(1024, 1024); c.g = c.getContext('2d'); c.used = []; pool.sheets[k] = c; }
+    const sheet = pool.sheets[k], j = i % full; sheet.used[j]?.(); sheet.used[j] = freed; return { sheet, x: j % per * set.C, y: (j / per | 0) * set.C };
+  }
+  const bulk = a => Math.sqrt(Math.cos(a) ** 2 + .07);           // how tall a tipped piece still looks
+  let quota = Infinity;
+  function poseOf(p) {
+    const set = naturalSet(), kind = set.kinds[p.i % set.kinds.length], n = ((Math.round(p.pitch / TAU * POSES) % POSES) + POSES) % POSES, id = p.turn << 6 | n;
+    let f = kind.poses.get(id); if (f) return p.pose = f; if (quota <= 0 && p.pose && p.pose.id >> 6 === p.turn && kind.poses.get(p.pose.id) === p.pose) return p.pose; quota--;      // no more than two new ones a frame
+    if (!kind.dots) for (const _ of set.load(kind));
+    const { R, C, B, buf, depth, soft } = set, d = kind.dots, un = kind.under, a = TURNS[p.turn], cs = Math.cos(a), sn = Math.sin(a), tilt = n / POSES * TAU, cp = Math.cos(tilt), sp = Math.sin(tilt), k = R * 2, m = B / 2;
+    buf.fill(0); depth.fill(-9);
+    for (let i = 0; i < d.length; i += 10) {
+      const x = d[i] * cs - d[i + 1] * sn, y = d[i] * sn + d[i + 1] * cs, z = d[i + 2], Y = y * cp - z * sp, Z = y * sp + z * cp, o = (m + Y * k | 0) * B + (m + x * k | 0), al = d[i + 9];
+      if (Z < depth[o] || (al < .5 && buf[o * 4 + 3] > al)) continue; depth[o] = Z;
+      const nx = d[i + 3] * cs - d[i + 4] * sn, ny = d[i + 3] * sn + d[i + 4] * cs, nz = d[i + 5], NY = ny * cp - nz * sp, NZ = ny * sp + nz * cp, back = NZ < 0, h = (nx * LIGHT[0] + NY * LIGHT[1] + NZ * LIGHT[2]) * (back ? -1 : 1);
+      const lit = (h > 0 ? soft + (1.14 - soft) * h : soft + .22 * h * (back ? 1 : .4)), e = o * 4, mix = back ? .55 : 0;
+      buf[e] = Math.min(255, (d[i + 6] + (un[0] - d[i + 6]) * mix) * lit) * al; buf[e + 1] = Math.min(255, (d[i + 7] + (un[1] - d[i + 7]) * mix) * lit) * al; buf[e + 2] = Math.min(255, (d[i + 8] + (un[2] - d[i + 8]) * mix) * lit) * al; buf[e + 3] = al;
+    }
+    const im = new ImageData(C, C), px = im.data, alpha = new Uint8Array(C * C);
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) {      // four dots to a pixel, for smooth edges
+      const o = (y * 2 * B + x * 2) * 4, q = o + B * 4, t = buf[o + 3] + buf[o + 7] + buf[q + 3] + buf[q + 7]; if (!t) continue;
+      const e = (y * C + x) * 4; for (let c = 0; c < 3; c++) px[e + c] = (buf[o + c] + buf[o + 4 + c] + buf[q + c] + buf[q + 4 + c]) / t; px[e + 3] = alpha[y * C + x] = 255 * t / 4;
+    }
+    const lie = CFG[current()].lie, up = tilt % PI, pool = up > lie[0] - .15 && up < lie[1] + .3 ? set.rest : set.air;
+    f = slot(set, pool, () => kind.poses.delete(id)); f.sheet.g.putImageData(im, f.x, f.y); f.tilt = tilt; f.alpha = alpha; f.pool = pool;
+    const G = 13, w = C / G, cells = [];     // a coarse copy of its outline, for stacking (thin stems don't count)
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { let s = 0, c = 0; for (let y = Math.floor(j * w); y < Math.floor((j + 1) * w); y++) for (let x = Math.floor(i * w); x < Math.floor((i + 1) * w); x++) { s += alpha[y * C + x]; c++; } if (s / c > 102) cells.push(((i + .5) * w - C / 2) / R, ((j + .5) * w - C / 2) / R); }
+    f.cells = cells; f.half = w / R / 2; f.id = id; kind.poses.set(id, f); return p.pose = f;
+  }
+  function shadeOf(f, set) {                 // the same outline, dark and blurred, at half size
+    if (f.shade) return f.shade; const { C, R, dusk } = set, h = C >> 1, b = Math.max(1, Math.round(R * .05)), src = f.alpha; let a = new Float32Array(h * h), t = new Float32Array(h * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const o = y * 2 * C + x * 2; a[y * h + x] = (src[o] + src[o + 1] + src[o + C] + src[o + C + 1]) / 4; }
+    for (let pass = 0; pass < 4; pass++) { const s = pass % 2 ? h : 1, l = pass % 2 ? 1 : h; for (let j = 0; j < h; j++) { let sum = 0; for (let i = -b; i < h; i++) { if (i + b < h) sum += a[j * l + (i + b) * s]; if (i - b - 1 >= 0) sum -= a[j * l + (i - b - 1) * s]; if (i >= 0) t[j * l + i * s] = sum / (2 * b + 1); } } [a, t] = [t, a]; }
+    const im = new ImageData(h, h); for (let i = 0; i < h * h; i++) { im.data[i * 4] = dusk[0]; im.data[i * 4 + 1] = dusk[1]; im.data[i * 4 + 2] = dusk[2]; im.data[i * 4 + 3] = a[i]; }
+    f.shade = slot(set, f.pool, () => f.shade = null); f.shade.sheet.g.putImageData(im, f.shade.x, f.shade.y); return f.shade;
+  }
+
+  /* =============== PIXEL ===============
+     h = highlight, a = lit side, b = shaded side, v = vein, c = centre, s = stem (drawn, but nothing rests on it) */
+  const ART = {
+    petal: { face: ['.ha.', 'haab', 'aabb', '.bc.'], lie: [['.ha.', 'haab', 'abbc'], ['.haa', 'caab', '.bbb'], ['.aca', 'haab', '.bb.']] },
+    tuft: { face: ['.ha', 'aab', 'bc.'], lie: [['.haa', 'abc.'], ['haab', '.cb.'], ['.ca.', 'habb']] },
+    heart: { face: ['ha.a', 'aaab', '.abb', '..c.'], lie: [['ha.ha', 'aaaab', '.bcb.'], ['.haa.', 'caaab', '.bbb.'], ['.aca.', 'haaab', 'ab.bb']] },
+    blossom: { face: ['.hhh.', 'hbabh', 'hacah', 'hbabh', '.hhh.'], lie: [['.hhh.', 'hbabh', 'hbcbh', '.aaa.']], any: true },
+    sprig: { face: ['..ha', '.hab', 'sab.'], lie: [['.haa', 'sbb.']], ends: true },
+    bud: { face: ['.h.', 'acb', '.b.'], lie: [['.h.', 'acb', '.b.']], any: true },
+    broad: { face: ['...haa', '..haav', '.haavb', '.aavbb', '.avbb.', 'svb...'], lie: [['....haa', '..haaav', '.haavvb', '.avvbb.', 'svbbb..'], ['svhaa..', '.avvaa.', '.bbvvaa', '..bbbvv', '...bbb.']] },
+    long: { face: ['..haaa..', '.haaaaa.', 'svvvvvvb', '.bbbbbb.', '..bbb...'], lie: [['..haaa..', '.haaaaa.', 'svvvvvvb', '.bbbbbb.', '..bbb...']], ends: true },
+    slim: { face: ['..haaa.', 'svvvvvb', '.bbbb..'], lie: [['..haaa.', 'svvvvvb', '.bbbb..']], ends: true },
+    maple: { face: ['.....h.....', '....haa....', '.h..aab..a.', '.ha.aab.ab.', 'haaaavbbbba', '.haaavbbbb.', '..aaavbbb..', '.haaavbbbb.', '...a.v.b...', '.....v.....', '.....s.....'],
+      lie: [['.....h.....', '.h..aaa..h.', 'haa.aaa.aab', '.aaaavaabb.', '..aabvbbb..', '.aabbvbbbb.', '..b..s..b..'], ['..h...ha...', '.haa.haaa..', '..aaaaaaa..', 'ssvvvvvvaab', '..bbbbbbb..', '.abb.bbbb..', '..b...bb...'], ['..h..s..a..', '.haaavaaab.', '..aaavabb..', '.aaabvbbbb.', 'hab.bbb.bbb', '.b..bbb..b.', '.....b.....']] },
+    mapleS: { face: ['....h....', '...haa...', 'h..aab..a', 'ha.aab.ab', '.haavbbb.', '..aavbb..', '.haavbbb.', '....v....', '....s....'],
+      lie: [['....h....', 'ha..a..ab', '.haaaaab.', '..aavbb..', '.aabvbbb.', '..b.s.b..'], ['.h..ha...', '.aa.aaa..', '..aaaaa..', 'svvvvvaab', '..bbbbb..', '.bb.bbb..', '.b..bb...'], ['..h.s.a..', '.haavaab.', '..aavbb..', '.aabbbbb.', 'ab..b..bb', '....b....']] }
+  };
+  // [art, colours h a b v c s, how common]
+  const PIXEL = {
+    spring: [['petal', '#fbdbe6 #f7c4d6 #eda9c2 #e394b3 #dd86a9 #dd86a9', 5], ['petal', '#f6c3d6 #efa6c2 #e28bab #d57aa0 #cc6d96 #cc6d96', 3], ['tuft', '#fad4e1 #f5bace #e99cb8 #dc8aab #d67da3 #d67da3', 4], ['heart', '#fbdbe6 #f6c1d4 #eba3bf #df8cad #d980a5 #d980a5', 3], ['blossom', '#fde4ec #f9cddc #ee9dbc #e08bac #cb4777 #cb4777', 4], ['blossom', '#fbd3e0 #f5b9cd #e283a8 #d57a9f #b53a69 #b53a69', 2], ['bud', '#fad4e1 #f5bace #ea9fbc #dc84a7 #cb4777 #cb4777', 2], ['sprig', '#b6d277 #92b95b #719c46 #719c46 #719c46 #5d8040', 1]],
+    summer: [['broad', '#8cc667 #6cab50 #509043 #437f3c #437f3c #4e6e38', 3], ['broad', '#b1d776 #90c05a #70a548 #5b8f3c #5b8f3c #62803a', 2], ['long', '#7bbc73 #559b5f #3f8150 #347046 #347046 #46683d', 3], ['long', '#a4cf6b #80b453 #619a45 #4d863a #4d863a #5a783a', 3], ['slim', '#9aca6d #75af53 #589144 #487e3b #487e3b #517237', 4]],
+    fall: [['maple', '#f29a55 #dd6a35 #c44d2a #ab3e24 #ab3e24 #7f4225', 4], ['maple', '#fbd675 #f0b048 #dd8e35 #c6782c #c6782c #96642f', 3], ['maple', '#dc6f42 #bd482c #a13524 #8b2b1f #8b2b1f #66301f', 2], ['mapleS', '#f9be60 #e8923b #d1702e #b85c27 #b85c27 #864a25', 4], ['mapleS', '#ea8552 #cd5531 #b04028 #983322 #983322 #6e3420', 3], ['mapleS', '#fbdf88 #f3c055 #e09f3e #c98533 #c98533 #96682f', 2], ['long', '#fbdf88 #f0be52 #dc9f3c #c48731 #c48731 #96682f', 1], ['slim', '#e6b478 #cb9050 #b0753e #985f31 #985f31 #744c2c', 2]],
+    winter: [[['aa', 'aa'], 4], [['.a.', 'aaa', '.a.'], 2], [['a'], 5]]
+  };
+  function pixelSet(only) {
+    const s = current(), key = 'pixel' + s; if (made[key]) return made[key];
+    const Q = 12, dusk = CFG[s].dusk && CFG[s].dusk[1];
+    if (s === 'winter') return made[key] = PIXEL.winter.flatMap(([rows, many]) => Array(many).fill(rows));
+    const flip = rows => rows.map(r => [...r].reverse().join('')), dot = (g, c, x, y) => { g.fillStyle = c; g.fillRect(x, y, 1, 1); };
+    const cellsOf = (rows, colors) => rows.flatMap((row, y) => [...row].flatMap((ch, x) => ch === '.' ? [] : [[x + .5 - row.length / 2, y + .5 - rows.length / 2, colors['habvcs'.indexOf(ch)], ch === 's']]));
+    const firm = cells => cells.filter(c => !c[3]).flatMap(c => [c[0], c[1]]);
+    const flatArt = (rows, colors) => {      // lying down: one screen dot per art pixel, copied straight onto the grid
+      const W = rows[0].length, H = rows.length, a = newCanvas(W, H), b = newCanvas(W, H), ga = a.getContext('2d'), gb = b.getContext('2d'), cells = cellsOf(rows, colors);
+      for (const [x, y, c] of cells) { dot(ga, c, x + W / 2 - .5, y + H / 2 - .5); dot(gb, dusk, x + W / 2 - .5, y + H / 2 - .5); } return { a, b, W, H, cells: firm(cells) };
+    };
+    const one = ({ face, lie, any, ends }, colors, twin) => {
+      const rows = twin ? flip(face) : face, w = rows[0].length, h = rows.length, cells = cellsOf(rows, colors);
+      const N = Math.ceil(Math.hypot(w, h)) + 2, big = newCanvas(N * Q, N * Q), g = big.getContext('2d'); for (const [x, y, c] of cells) { g.fillStyle = c; g.fillRect((x - .5 + N / 2) * Q, (y - .5 + N / 2) * Q, Q, Q); }
+      const dark = newCanvas(N * Q, N * Q), gd = dark.getContext('2d'); gd.drawImage(big, 0, 0); gd.globalCompositeOperation = 'source-in'; gd.fillStyle = dusk; gd.fillRect(0, 0, N * Q, N * Q);
+      // which low shape each quarter turn ends up as (a stem that points left when turned once, right when turned back)
+      const L = lie, up = any ? [L[0], L[0], L[0], L[0]] : ends ? [L[0], null, flip(L[0]), null] : L.length === 2 ? [L[0], L[1], flip(L[1]), flip(L[0])] : [L[0], L[1], L[2], flip(L[1])];
+      const ways = [0, 1, 2, 3].map(t => { const q = twin ? up[(4 - t) % 4] : up[t]; return q && flatArt(twin ? flip(q) : q, colors); });
+      return { N, big, dark, ways, turns: [0, 1, 2, 3].filter(t => ways[t]), cells: firm(cells), r: Math.max(w, h) / 2 };
+    };
+    const make = i => made[key + i] ||= (([name, colors]) => { const c = colors.split(' '); return [one(ART[name], c), one(ART[name], c, true)]; })(PIXEL[s][i]);
+    if (only !== undefined) return make(only);
+    return made[key] = PIXEL[s].flatMap(([, , many], i) => { const pair = make(i); return Array.from({ length: many * 2 }, (_, j) => pair[j % 2]); });
+  }
+  const artOf = p => { const k = pixelSet(); return k[p.i % k.length]; };
+
+  /* ---- Snow in the natural style: small soft paper-cut flecks ---- */
+  const FLECKS = [[.95, .8, .9, .7, .95, .85, .6], [1, .6, .75, .95, .8, .55, .85], [.7, .95, .6, .9, 1, .7, .8]];
+  const flecks = () => made['fleck' + isDark()] ||= FLECKS.map(r => {
+    const c = newCanvas(64, 64), g = c.getContext('2d'); g.translate(32, 32); g.scale(29, 29); g.fillStyle = isDark() ? '#c3d3e8' : '#a9c0df'; g.beginPath();
+    for (let i = 0; i <= 7; i++) {
+      const at = j => { const a = j % 7 / 7 * TAU, q = r[j % 7]; return [Math.cos(a) * q, Math.sin(a) * q * .82]; }, [x, y] = at(i), [x2, y2] = at(i + 1);
+      i ? g.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2) : g.moveTo((x + x2) / 2, (y + y2) / 2);
+    }
+    g.fill(); return c;
+  });
+
+  /* Draw one piece. kind of drawing: 0 = the piece, 1 = its shadow. d = canvas density */
+  function stamp(g, d, p, x, y, a, dark) {
+    const c = Math.cos(p.lean + (p.jog || 0)), n = Math.sin(p.lean + (p.jog || 0)); g.globalAlpha = a;
+    if (style === 'pixel') {
+      const k = artOf(p);
+      if (p.on) {                            // lying on the grid: copy it dot for dot
+        const f = k.ways[p.way], dip = Math.abs(p.jog || 0) > .012 && p.y + f.H / 2 * T < -T * 1.5 ? T : 0; g.imageSmoothingEnabled = false; g.setTransform(1, 0, 0, 1, 0, 0);
+        g.drawImage(dark ? f.b : f.a, Math.round((x - f.W / 2 * T) * d), Math.round((y + dip - f.H / 2 * T) * d), Math.round(f.W * T * d), Math.round(f.H * T * d)); g.imageSmoothingEnabled = true; return;
+      }
+      const q = k.N * T, f = p.flat; g.setTransform(c * d, n * d * f, -n * d, c * d * f, x * d, y * d); g.drawImage(dark ? k.dark : k.big, -q / 2, -q / 2, q, q); return;
+    }
+    const set = naturalSet(), f = poseOf(p), s = dark ? shadeOf(f, set) : f, z = dark ? set.C >> 1 : set.C, q = p.s * d / set.R, e = q * bulk(p.pitch) / bulk(f.tilt);
+    g.setTransform(c * q, n * q, -n * e, c * e, x * d, y * d); g.drawImage(s.sheet, s.x, s.y, z, z, -set.C / 2, -set.C / 2, set.C, set.C);
+  }
+
+  /* The two canvases */
+  const mk = css => { const c = newCanvas(1, 1); c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'pointer-events:none;display:block;opacity:0;transition:opacity .35s ease;' + css; return c; };
+  const sky = mk('position:fixed;left:0;top:0;z-index:-1'), sg = sky.getContext('2d');
+  const cap = mk('position:absolute;z-index:1'), cg = cap.getContext('2d');
+  let W = 0, H = 0, bits = [], panel = null, w = 0, snow = new Float32Array(2), lying = [], awake = false, dirty = true, raf = 0, last = 0, clock = 0, shown = '';
+  let col = 1.5, heap = new Float32Array(2), layers = new Uint8Array(2), under = new Float32Array(2), hills = [0, 0, 0];      // the pile's height in thin columns, its dark inside, and where its mounds are
+
+  // The panel's corners are round, so its top edge drops away over the last 16px
+  // With several cards in a row, `parts` holds where each one starts and ends, and the gap between two is a hole.
+  let parts = [[0, 0]];
+  const measure = () => { const kids = [...panel.children].filter(k => k.matches('article, [data-open]')), first = kids[0]; return first ? kids.filter(k => Math.abs(k.offsetTop - first.offsetTop) < 4).map(k => [k.offsetLeft, k.offsetLeft + k.offsetWidth]) : [[0, w]]; };
+  const partAt = x => parts.find(p => x >= p[0] && x <= p[1]), hole = x => !partAt(x), edge = x => { const p = partAt(x); return p ? Math.min(x - p[0], p[1] - x) : 0; };
+  const keepOn = (x, m) => { const p = parts.reduce((a, b) => Math.max(b[0] - x, x - b[1]) < Math.max(a[0] - x, x - a[1]) ? b : a); return clamp(x, p[0] + m, p[1] - m); };      // the nearest spot that is on a card
+  const drop = x => { if (hole(x)) return 99; const e = edge(x); return e >= 16 ? 0 : 16 - Math.sqrt(Math.max(0, 256 - (16 - e) ** 2)); };
+  const limit = x => THICK * (.72 + .19 * Math.sin(x / 74 + hills[0]) + .1 * Math.sin(x / 27 + hills[1])) * Math.sqrt(clamp((edge(x) - 3) / 26, 0, 1));      // a drift is never level
+  const deep = x => snow[clamp(Math.round(x / COL), 0, snow.length - 1)] || 0;
+  const maxLying = () => Math.round(Math.min(260, w / CFG[current()][style === 'pixel' ? 'pixelRoom' : 'room']));
+  const alpha = b => (current() === 'winter' ? .75 + b.z * .25 : .8 + b.z * .2) * (W < 640 ? .64 : 1);      // fainter where they pass in front of text
+
+  function fresh(b = {}, anywhere) {
+    const c = CFG[current()], z = Math.random();
+    Object.assign(b, { z, x: rnd(-20, W + 20), y: anywhere ? rnd(-10, H) : rnd(-70, -16), v: c.v[0] + (c.v[1] - c.v[0]) * z, r: c.size[0] + (c.size[1] - c.size[0]) * z, s: c.size[0] + (c.size[1] - c.size[0]) * (z * .5 + Math.random() * .5),
+      i: Math.random() * 27720 | 0, turn: Math.random() * TURNS.length | 0, ph: rnd(0, TAU), w: rnd(.95, 1.5), lift: rnd(.3, .62), f: rnd(.6, 1.1), q: rnd(0, TAU), kx: 0, ky: 0, ks: 0, lv: 0, pv: 0, extra: false, lands: Math.random() < .88, flat: 1, on: false, t: 1 });
+    b.mid = rnd(.55, .95) + (Math.random() < .3 ? PI : 0); b.amp = rnd(.35, .8); b.tumble = Math.random() < c.spin ? rnd(.9, 1.9) * (Math.random() < .5 ? -1 : 1) : 0; b.roll = rnd(-.5, .5);
+    if (style === 'pixel') b.lean = rnd(0, TAU); else { b.lean = -b.lift * Math.sin(b.ph); b.pitch = b.tumble ? rnd(0, TAU) : b.mid + b.amp * Math.sin(b.ph * b.f + b.q); }
+    b.a = alpha(b); return b;
+  }
+  const want = () => Math.round(Math.min(W * H, 1.5e6) * CFG[current()].per);
+  function turnInAir(b, dt) {                // level through the middle of each swing, tipped up at the ends
+    if (style === 'pixel') { b.lv = b.roll + b.ks + b.lift * 1.1 * b.w * Math.cos(b.ph); b.lean += b.lv * dt; b.flat += (1 - b.flat) * ease(4, dt); return; }
+    const was = b.lean; b.lean += (-b.lift * Math.sin(b.ph) - b.lean) * ease(5, dt); b.lv = dt ? (b.lean - was) / dt : 0;
+    b.pv = b.ks + (b.tumble || clamp((b.mid + b.amp * Math.sin(b.ph * b.f + b.q) - b.pitch) * 4, -2.4, 2.4)); b.pitch += b.pv * dt;
+  }
+
+  /* =============== THE PILE ===============
+     Every piece is stacked by its real outline. It comes down until half of its underside has met what is
+     below, then beds in a little further, and never leaves more than a sliver of daylight under the rest. */
+  const mid = i => (i + .5) * col, groundAt = i => drop(clamp(mid(i), 0, w)) - heap[i];
+  const solid = p => { if (style === 'pixel') { const k = artOf(p); return { cells: p.on ? k.ways[p.way].cells : k.cells, half: .5, k: T, r: k.r * T, f: p.on ? 1 : p.flat }; } const f = poseOf(p); return { cells: f.cells, half: f.half, k: p.s, r: p.s }; };
+  const lowBuf = new Float32Array(256), topBuf = new Float32Array(256);
+  function rest(p, x, lean) {
+    const { cells, half, k, f = 1 } = solid(p), c = p.on ? 1 : Math.cos(lean), n = p.on ? 0 : Math.sin(lean), e = half * k * (Math.abs(c) + Math.abs(n)) * .98, ey = e * f, from = Math.floor((x - 3 * p.s) / col) - 24, on = []; let a = 1e9, b = -1e9, floor = 1e9, tall = 0; lowBuf.fill(-99); topBuf.fill(99);
+    for (let j = 0; j < cells.length; j += 2) {
+      const X = x + (cells[j] * c - cells[j + 1] * n) * k, Y = (cells[j] * n + cells[j + 1] * c) * k * f;
+      for (let i = Math.ceil((X - e) / col - .5 + 1e-4); i <= (X + e) / col - .5 - 1e-4; i++) {
+        const o = i - from; if (o < 0 || o > 255) continue; if (i < a) a = i; if (i > b) b = i;
+        if (Y + ey > lowBuf[o]) lowBuf[o] = Y + ey; if (Y - ey < topBuf[o]) topBuf[o] = Y - ey;
+      }
+    }
+    for (let i = Math.max(0, a); i <= Math.min(heap.length - 1, b); i++) { const l = lowBuf[i - from]; if (l < -98) continue; on.push(groundAt(i) - l); floor = Math.min(floor, drop(clamp(mid(i), 0, w)) - l); tall = Math.max(tall, l - topBuf[i - from]); }
+    if (!on.length) return { touch: 0, bed: 0, a, b, from };
+    on.sort((q, r) => q - r); const at = f => on[Math.min(on.length - 1, on.length * f | 0)];
+    return { touch: on[0], bed: Math.min(floor + (style === 'pixel' ? 0 : 1.2), Math.max(at(.6) + tall * .34, at(.9) - 1)), a, b, from };
+  }
+  function pack(l, r) {                      // add a settled piece to the pile
+    for (let i = Math.max(0, r.a); i <= Math.min(heap.length - 1, r.b); i++) { const t = topBuf[i - r.from]; if (t < 98) { heap[i] = Math.max(heap[i], drop(clamp(mid(i), 0, w)) - (l.to + t)); layers[i]++; } }
+  }
+  const heapNear = (x, r = 6) => { let s = 0, n = 0; for (let i = Math.max(0, (x - r) / col | 0); i <= Math.min(heap.length - 1, (x + r) / col); i++) if (!hole(clamp(mid(i), 0, w))) { s += heap[i]; n++; } return n ? s / n : 0; };
+  // Soft mounds of different heights, tapering at the panel's ends
+  const mound = x => { const [a, b, c] = hills, n = .5 + .33 * Math.sin(x / 58 + a) + .17 * Math.sin(x / 23 + b) + .12 * Math.sin(x / 131 + c); return CFG[current()].deep * clamp(.12 + 1.02 * n, .16, 1.05) * Math.sqrt(clamp((edge(x) - 1) / 46, 0, 1)); };
+  function slope(x, r) {                     // which way the pile leans under a piece
+    let a = 0, b = 0, n = 0; const m = x / col - .5, k = Math.max(3, Math.round(r / col));
+    for (let j = 1; j <= k; j++) { const p = Math.round(m - j), q = Math.round(m + j); if (p >= 0 && q < heap.length && !hole(clamp(mid(p), 0, w)) && !hole(clamp(mid(q), 0, w))) { a += groundAt(p); b += groundAt(q); n++; } }
+    return n ? clamp(Math.atan2((b - a) / n, r), -.6, .6) : 0;
+  }
+  function sidesOf(f) {                      // the ways a piece can lie: on an edge of its outline, with its middle over that edge
+    if (f.sides) return f.sides; const pts = [], h = f.half; for (let i = 0; i < f.cells.length; i += 2) for (const [a, b] of [[-h, -h], [h, -h], [h, h], [-h, h]]) pts.push([f.cells[i] + a, f.cells[i + 1] + b]);
+    pts.sort((p, q) => p[0] - q[0] || p[1] - q[1]); const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const chain = list => { const c = []; for (const p of list) { while (c.length > 1) { const [a, b] = c.slice(-2); if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-6) break; c.pop(); } c.push(p); } c.pop(); return c; };
+    const hull = [...chain(pts), ...chain([...pts].reverse())], out = [];
+    hull.forEach((p, i) => { const q = hull[(i + 1) % hull.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), at = ((mx - p[0]) * dx + (my - p[1]) * dy) / len / len; if (len > .3 && at > .12 && at < .88) out.push([wrap(PI / 2 - Math.atan2(-dx, dy)), Math.abs((mx - p[0]) * dy - (my - p[1]) * dx) / len]); });
+    const low = Math.min(...out.map(o => o[1])); return f.sides = out.length ? out.filter(o => o[1] < low * 1.3 + .02).map(o => o[0]) : [0];      // and only the low ones: nothing stays standing on end
+  }
+  const wayAngle = [0, PI / 2, PI, -PI / 2];
+  function lieDown(l) {                      // the angle it comes to rest at
+    const s = solid(l), lean = slope(l.x, s.r);
+    if (style !== 'pixel') {
+      const all = sidesOf(poseOf(l)), flat = all.filter(t => Math.abs(t) < .95); let d = 9;
+      for (const t of flat.length ? flat : [all.reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a)]) { const q = wrap(t + lean * .9 - l.lean); if (Math.abs(q) < Math.abs(d)) d = q; }
+      return { lean: l.lean + d + l.off * clamp(heapNear(l.x) / 8, .12, 1), slope: lean };      // lies true on the panel, looser on top of others
+    }
+    if (l.on) return { way: l.way, lean: 0, slope: lean };
+    let way = 0, d = 9; for (const t of artOf(l).turns) { const q = wrap(wayAngle[t] - l.lean); if (Math.abs(q) < Math.abs(d)) { d = q; way = t; } }
+    return { way, lean: l.lean + d, slope: lean };
+  }
+  const toGrid = (v, size) => { const o = size % 2 ? T / 2 : 0; return Math.round((v - o) / T) * T + o; };      // art pixels line up with each other
+  function lay(l) {                          // work out where a settled piece belongs, then add it
+    if (style === 'pixel') { const k = artOf(l).ways[l.way]; l.x = toGrid(l.x, k.W); l.tl = l.lean = 0; const r = rest(l, l.x, 0); l.to = toGrid(r.bed, k.H); pack(l, r); return; }
+    const r = rest(l, l.x, l.tl); l.to = r.bed; pack(l, r);
+  }
+  function fillUnder() {                     // the dark inside of the deeper mounds, seen through gaps between pieces
+    const k = style === 'pixel' ? 1 : Math.round(6 / col), blur = style === 'pixel' ? 1 : 6, n = heap.length, a = new Float32Array(n), c = CFG[current()];
+    for (let i = 0; i < n; i++) { let m = 99; for (let j = -k; j <= k; j++) { const q = clamp(i + j, 0, n - 1); m = Math.min(m, layers[q] > 1 ? heap[q] : 0); } a[i] = drop(clamp(mid(i), 0, w)) > .5 ? 0 : Math.max(0, m * .78 - 1.5); }
+    for (const l of lying) if (!l.t) { const p = solid(l), high = -l.to + drop(clamp(l.x, 0, w)); l.buried = clamp((heapNear(l.x, p.r * .6) - high - p.r * (style === 'pixel' ? .5 : .32)) / (c.deep * .6), 0, 1); }
+    under = a.map((_, i) => { let s = 0, c = 0; for (let j = -blur; j <= blur; j++) if (a[i + j] !== undefined) { s += a[i + j]; c++; } return Math.min(s / c, Math.max(0, heap[i] - 2)); });
+  }
+  function repack(now) {                     // stack everything again, bottom first; pieces above a gap sink into it
+    heap.fill(0); layers.fill(0); const still = lying.filter(l => !l.t);
+    for (const l of still) { if (style !== 'pixel') l.tl = l.base + slope(l.x, l.s) * .9; lay(l); if (now) { l.y = l.to; l.lean = l.tl; } }
+    fillUnder(); if (now) for (const l of still) l.gloom = l.buried; awake = dirty = true;
+  }
+  const lieBack = (pitch, turn) => { const c = CFG[current()].lie, p = rnd(c[0], c[1]) + .16 * Math.abs(Math.cos(TURNS[turn])); return p + PI * Math.round((pitch - p) / PI); };
+  function touch(b, x, vx, top) {
+    const l = { x, y: b.y - top, i: b.i, turn: b.turn, s: b.s, lean: style === 'pixel' ? b.lean : wrap(b.lean), pitch: b.pitch, lv: b.lv, pv: b.pv, vx: vx * .75, off: (Math.random() + Math.random() - 1) * .34, flat: b.flat, on: false, k: 0, a: b.a, t: .001 };
+    if (style !== 'pixel') l.tp = lieBack(b.pitch, b.turn); lying.push(l); awake = true;
+    for (const o of lying) if (!o.t && Math.abs(o.x - x) < b.s * 1.5 && o.y > l.y) { o.jv = (o.jv || 0) + (o.x < x ? -1 : 1) * rnd(.5, 1.3) * (1 - Math.abs(o.x - x) / b.s / 1.5); o.jog ||= 0; }      // the ones underneath give a little
+  }
+  function settle(dt) {
+    let busy = false; const done = [];
+    for (const l of lying) {
+      if (!l.t) {
+        const d = l.to - l.y, q = l.tl - l.lean;
+        if (Math.abs(d) > .08 || Math.abs(q) > .004) { l.y += d * ease(7, dt); l.lean += q * ease(7, dt); busy = true; } else { l.y = l.to; l.lean = l.tl; }
+        if (l.a < 1) { l.a = Math.min(1, l.a + dt * .8); busy = true; }
+        const g = (l.buried || 0) - (l.gloom || 0); if (Math.abs(g) > .02) { l.gloom = (l.gloom || 0) + g * ease(3, dt); busy = true; }
+        if (l.jv !== undefined) { l.jv += (-150 * l.jog - 10 * l.jv) * dt; l.jog += l.jv * dt; busy = true; if (Math.abs(l.jv) < .02 && Math.abs(l.jog) < .002) { l.jog = 0; delete l.jv; } }
+        continue;
+      }
+      busy = true; l.t += dt; const aim = lieDown(l), firm = style === 'pixel' ? 75 : 46;
+      l.lv += (firm * (aim.lean - l.lean) - firm * .15 * l.lv) * dt; l.lean += l.lv * dt;           // tips over and rocks, less each time
+      if (style !== 'pixel') { l.pv += (34 * (l.tp - l.pitch) - 7 * l.pv) * dt; l.pitch += l.pv * dt; }
+      if (Math.abs(aim.slope) > .22) l.vx += Math.sign(aim.slope) * (Math.sin(Math.abs(aim.slope)) - .2) * 190 * dt;      // slides off anything steep
+      l.vx *= 1 - ease(4, dt); l.x = keepOn(l.x + l.vx * dt, l.s * .55);
+      if (style === 'pixel') {
+        l.flat += (.55 - l.flat) * ease(4.5, dt);
+        if (!l.on && l.t > .5 && Math.abs(aim.lean - l.lean) < .14) { l.on = true; l.way = aim.way; l.lean = l.lv = 0; aim.lean = 0; }      // down flat: switch to its low shape
+        if (l.on) l.x += (toGrid(l.x, artOf(l).ways[l.way].W) - l.x) * ease(8, dt);
+      }
+      l.k += (1 - l.k) * ease(3.4, dt); l.a += (1 - l.a) * ease(2.2, dt);
+      const r = rest(l, l.x, l.lean); l.y += (r.touch + (r.bed - r.touch) * l.k - l.y) * ease(18, dt);
+      if (l.t > 3 || (l.t > 1 && Math.abs(l.lv) < .06 && Math.abs(l.pv || 0) < .08 && Math.abs(l.vx) < 1.4 && l.k > .95 && Math.abs(wrap(aim.lean - l.lean)) < .05 && (l.on || style !== 'pixel'))) { l.t = 0; if (style === 'pixel') { if (!l.on) { l.on = true; l.way = aim.way; } } else { l.tl = l.lean; l.base = l.lean - aim.slope * .9; } lay(l); done.push(l); }
+    }
+    if (done.length) { const moving = lying.filter(l => l.t); lying = [...lying.filter(l => !l.t && !done.includes(l)), ...done, ...moving]; fillUnder(); }      // order = bottom to top
+    if (busy || awake) dirty = true; awake = busy;
+    if (lying.length > maxLying()) {         // a full pile loses one off the top to the breeze
+      const still = lying.filter(l => !l.t), l = still.length && still.slice(-Math.ceil(still.length * .4)).reduce((a, b) => heapNear(b.x) - mound(b.x) + rnd(0, 5) > heapNear(a.x) - mound(a.x) ? b : a);      // from where it is thinnest on purpose
+      if (l) { lying.splice(lying.indexOf(l), 1); loose(l, panel.getBoundingClientRect(), rnd(30, 58), -rnd(36, 58)); bits[bits.length - 1].lands = false; repack(); }
+    }
+  }
+  function loose(l, box, kx, ky) {           // from the pile back into the air, turned the same way
+    const b = Object.assign(fresh(), { x: box.left + l.x, y: box.top + l.y, i: l.i, turn: l.turn, s: l.s, lean: l.on ? wayAngle[l.way] : l.lean, flat: l.on ? .55 : l.flat, pitch: l.pitch, z: .85, a: l.a, kx, ky, ks: rnd(-4.5, 4.5), extra: true, lands: true });
+    b.ph = Math.asin(clamp(-l.lean / b.lift, -1, 1)) || 0; if (style !== 'pixel') b.mid = b.mid % PI + PI * Math.round((l.pitch - b.mid % PI) / PI); bits.push(b);
+  }
+  function piece(x) { const c = CFG[current()], p = { x, i: Math.random() * 27720 | 0, turn: Math.random() * TURNS.length | 0, s: rnd(...c.size), lean: rnd(-PI, PI), off: (Math.random() + Math.random() - 1) * .34, a: 1, t: 0, y: 0, flat: .55, on: false }; if (style !== 'pixel') { p.pitch = p.tp = lieBack(Math.random() < .3 ? PI : 0, p.turn); p.lean = 0; } return p; }
+  let boot = null, bootAt = 0;
+  function* prepare() {                      // start with a little already settled; done in small steps so the page never stutters
+    bits = []; lying = []; col = style === 'pixel' ? T : 1.5; snow = new Float32Array(Math.ceil(w / COL) + 1); heap = new Float32Array(Math.ceil(w / col)); layers = new Uint8Array(heap.length); under = new Float32Array(heap.length); hills = [rnd(0, TAU), rnd(0, TAU), rnd(0, TAU)]; dirty = true;
+    const white = current() === 'winter';
+    if (white && w) { const p = rnd(0, 9); snow.forEach((_, i) => { const x = i * COL; snow[i] = limit(x) * (.74 + .1 * Math.sin(x / 51 + p)); }); }
+    else if (!white) {
+      if (style === 'pixel') for (let i = 0; i < PIXEL[current()].length; i++) { pixelSet(i); yield; } else { const set = naturalSet(); for (const k of set.all) if (!k.dots) yield* set.load(k); yield* makeLitter(); }
+      const n = w ? Math.round(maxLying() * .62) : 0, top = CFG[current()].deep, kinds = style === 'pixel' ? pixelSet() : naturalSet().kinds;
+      for (let i = 0, tries = 0; i < n && tries < n * 9; tries++) {
+        let x = rnd(8, w - 8); const m = mound(x); if (Math.random() > (m / top) ** 1.5 * 1.1) continue;
+        for (let j = 0; j < 12; j++) { const s = slope(x, 9); if (Math.abs(s) < .3) break; x += Math.sign(s) * 2.5; }      // roll down to where it would stop
+        if (edge(x) < 8 || heapNear(x) > m * .7) continue;
+        const l = piece(x), near = lying.slice(-14).filter(o => Math.abs(o.x - x) < o.s + l.s).map(o => kinds[o.i % kinds.length]); for (let j = 0; j < 4 && near.includes(kinds[l.i % kinds.length]); j++) l.i = Math.random() * 27720 | 0;      // neighbours differ
+        const aim = lieDown(l); l.way = aim.way; l.on = style === 'pixel'; l.tl = l.lean = aim.lean; l.base = aim.lean - aim.slope * .9; lay(l); l.lean = l.tl; l.y = l.to; lying.push(l); i++;
+        if (style !== 'pixel') { shadeOf(poseOf(l), naturalSet()); yield; }
+      }
+      if (w) { fillUnder(); for (const l of lying) l.gloom = l.buried; }
+    }
+    for (let i = want(); i > 0; i--) { const b = fresh({}, true); if (!white && style !== 'pixel') { poseOf(b); yield; } bits.push(b); }
+  }
+  let ready = false;
+  const fade = (to, time) => { for (const c of [sky, cap]) { c.style.transitionDuration = time; c.style.opacity = to; } };
+  function begin() { for (const k of Object.keys(made)) if (!k.includes(current())) delete made[k]; boot = prepare(); bootAt = performance.now(); ready = false; fade(0, '.35s'); }
+  function reveal() { if (boot) return; ready = dirty = true; if (allowed()) paint(); fade(1, '1s'); }
+  function refit(old) {                      // the panel changed width (a scrollbar came or went, the window was resized): keep the pile
+    const k = w / old, was = snow; snow = new Float32Array(Math.ceil(w / COL) + 1); heap = new Float32Array(Math.ceil(w / col)); layers = new Uint8Array(heap.length);
+    snow.forEach((_, i) => { const p = i / k, j = p | 0, a = was[j] || 0; snow[i] = Math.min(limit(i * COL), a + ((was[j + 1] || 0) - a) * (p - j)); });
+    if (current() !== 'winter') { for (const l of lying) l.x = keepOn(l.x * k, 6); repack(true); }
+    dirty = true;
+  }
+
+  /* =============== PAINTING =============== */
+  function* makeLitter() {                   // what you see between the pieces of a deep pile: more of the same, in shadow
+    const key = 'litter' + current(); if (made[key]) return;
+    const c = newCanvas(Math.round(220 * D), Math.round(30 * D)), g = c.getContext('2d'), dusk = CFG[current()].dusk; g.imageSmoothingQuality = 'high'; g.fillStyle = dusk[1]; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 80; i++) { const p = piece(0), x = rnd(0, 220), y = 30 - (i / 80) * 30 + rnd(-3, 3); p.lean = rnd(-.3, .3); for (const o of [-220, 0, 220]) if (Math.abs(x + o - 110) < 130) { stamp(g, D, p, x + o, y + 1.5, .6, 1); stamp(g, D, p, x + o, y, 1, 0); } yield; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .6; g.fillStyle = dusk[1]; g.fillRect(0, 0, c.width, c.height); made[key] = c;
+  }
+  function paintPile(g) {
+    const px = style === 'pixel', c = CFG[current()], n = heap.length, dusk = c.dusk; g.imageSmoothingQuality = 'high';
+    const at = i => PAD + drop(clamp(mid(i), 0, w)); g.setTransform(D, 0, 0, D, MX * D, 0);
+    if (px) for (let i = 0; i < n; i++) { const h = Math.round(under[i] / T); for (let j = 0; j < h; j++) { g.fillStyle = dusk[0]; g.fillRect(i * T, Math.round(at(i) / T) * T - (j + 1) * T, T, T); } }
+    else {
+      g.beginPath();
+      for (let i = 0, a = -1; i <= n; i++) { const has = i < n && under[i] > .4; if (has && a < 0) { a = i; g.moveTo(mid(i), at(i) + .5); } if (has) g.lineTo(mid(i), at(i) - under[i]); if (!has && a >= 0) { for (let j = i - 1; j >= a; j--) g.lineTo(mid(j), at(j) + .5); g.closePath(); a = -1; } }
+      g.save(); g.clip(); const tile = made['litter' + current()]; if (tile) for (let x = -MX; x < w + MX; x += 220) g.drawImage(tile, x, PAD - 26, 220, 30); g.restore();
+    }
+    for (const l of lying) {                 // bottom to top, each one shading the ones it lies on
+      const x = l.x + MX, y = PAD + l.y, near = l.t ? l.k : 1;
+      g.globalCompositeOperation = 'source-atop';
+      stamp(g, D, l, x + (px ? 0 : .5), y + (px ? T : 1.7), (px ? .42 : .5) * near, 1);
+      g.globalCompositeOperation = 'source-over'; stamp(g, D, l, x, y, l.a, 0);
+      if (l.gloom > .03) { g.globalCompositeOperation = 'source-atop'; stamp(g, D, l, x, y, l.gloom * (px ? .5 : .55), 1); }
+    }
+    g.setTransform(D, 0, 0, D, MX * D, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop';       // darker toward the bottom, where less light gets in
+    if (isDark()) { g.fillStyle = 'rgba(13,21,18,.14)'; g.fillRect(-MX, 0, w + MX * 2, PAD + 26); }
+    const [r1, g1, b1] = rgb(dusk[1]), tint = a => `rgba(${r1},${g1},${b1},${a})`;
+    if (px) { g.fillStyle = tint(.1); g.fillRect(0, PAD - T * 4, w, T * 4); g.fillStyle = tint(.14); g.fillRect(0, PAD - T * 2, w, T * 2); }
+    else { const k = g.createLinearGradient(0, PAD - c.deep * .8, 0, PAD + 1); k.addColorStop(0, tint(0)); k.addColorStop(1, tint(.27)); g.fillStyle = k; g.fillRect(-MX, PAD - c.deep, w + MX * 2, c.deep + 26); }
+    g.globalCompositeOperation = 'destination-over';             // and a soft shadow on the panel itself
+    const shade = isDark() ? 'rgba(0,0,0,.34)' : 'rgba(16,50,60,.13)';
+    if (px) { g.fillStyle = shade; for (let i = 0; i < n; i++) if (heap[i] > T && !drop(mid(i))) g.fillRect(i * T, PAD, T, heap[i] > T * 4 ? T * 2 : T); }
+    else {
+      const soft = heap.map((h, i) => h > 1 || drop(clamp(mid(i), 0, w)) ? h : 0), dep = soft.map((_, i) => { let t = 0; for (let j = -5; j <= 5; j++) t += soft[i + j] || 0; return Math.min(3.6, t / 11 * .36); });
+      for (let k = 1; k <= 3; k++) {
+        g.fillStyle = shade; g.globalAlpha = .55; g.beginPath();
+        for (let i = 0, a = -1; i <= n; i++) { const has = i < n && dep[i] > .12; if (has && a < 0) { a = i; g.moveTo(mid(i), at(i)); } if (has) g.lineTo(mid(i), at(i)); if (!has && a >= 0) { for (let j = i - 1; j >= a; j--) g.lineTo(mid(j), at(j) + dep[j] * k / 3); g.closePath(); a = -1; } }
+        g.fill();
+      }
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  }
+  /* Grain for the snow: a tile of tiny lighter flecks, like paper */
+  function grain(d) {
+    return made['grain' + d] ||= (() => {
+      const c = newCanvas(Math.round(180 * D), Math.round(48 * D)), g = c.getContext('2d'); g.scale(D, D);
+      for (let i = 0; i < 1500; i++) { const x = rnd(0, 180), y = rnd(0, 48), q = rnd(.3, .85); g.fillStyle = i % 5 ? (d ? 'rgba(255,255,255,.26)' : 'rgba(255,255,255,.62)') : (d ? 'rgba(104,132,170,.2)' : 'rgba(146,176,214,.24)'); for (const o of [-180, 0, 180]) { g.beginPath(); g.ellipse(x + o, y, q, q * rnd(.6, 1), rnd(0, 3), 0, TAU); g.fill(); } }
+      return c;
+    })();
+  }
+  function paintSnow(g) {
+    const d = isDark(), n = snow.length;
+    if (style === 'pixel') {                 // the same drift in steps: a bright crust, specks inside, a soft underside
+      const c = d ? ['#eef4fb', '#d3dfee', '#b4c6dd', '#f7fafd'] : ['#e4edf9', '#cfdef2', '#b7cbe7', '#edf3fb'], m = Math.ceil(w / T); g.setTransform(D, 0, 0, D, MX * D, 0);
+      for (let i = 0; i < m; i++) {
+        const x = (i + .5) * T, h = Math.round(deep(x) / T); if (h < 1) continue; const y0 = Math.round((PAD + drop(x)) / T), hang = h > 2 ? (Math.sin(i * .33) + Math.sin(i * .13 + 1) > .55 ? 2 : 1) : 0;
+        for (let j = -hang; j < h; j++) { const f = Math.sin(i * 127.1 + (j + 9) * 311.7) * 43758.5453, hash = f - Math.floor(f); g.fillStyle = j === h - 1 ? c[0] : j < 0 || (j === 0 && hash < .55) ? c[2] : hash < .12 ? c[3] : hash < .19 ? c[2] : c[1]; g.fillRect(i * T, (y0 - j - 1) * T, T, T); }
+      }
+      return;
+    }
+    const X = i => Math.min(w, i * COL); g.setTransform(D, 0, 0, D, MX * D, 0); g.beginPath();
+    for (let i = 0, a = -1; i <= n; i++) {
+      const has = i < n && snow[i] > .5; if (has && a < 0) a = i;
+      if (!has && a >= 0) {                  // one stretch of snow, with a gently uneven lower edge
+        const b = i - 1;
+        if (b - a > 2) {
+          const top = j => PAD + drop(X(j)) - snow[j], low = j => PAD + drop(X(j)) + Math.min(3.2, snow[j] * .3) * (1 + .45 * Math.sin(X(j) / 37) + .25 * Math.sin(X(j) / 15));
+          g.moveTo(X(a), PAD + drop(X(a))); for (let j = a; j <= b; j++) g.lineTo(X(j), top(j)); g.lineTo(X(b), PAD + drop(X(b))); for (let j = b; j >= a; j--) g.lineTo(X(j), low(j)); g.closePath();
+        }
+        a = -1;
+      }
+    }
+    const k = g.createLinearGradient(0, PAD - THICK, 0, PAD + 5); k.addColorStop(0, d ? '#dbe6f3' : '#e3ecf8'); k.addColorStop(1, d ? '#a9bdd6' : '#c2d5ec');
+    g.fillStyle = k; g.fill(); g.save(); g.clip(); const tile = grain(d); for (let x = 0; x < w; x += 180) g.drawImage(tile, x, PAD - 24, 180, 48); g.restore();
+  }
+  function paintCap() { dirty = false; const g = cg; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, cap.width, cap.height); current() === 'winter' ? paintSnow(g) : paintPile(g); }
+
+  function step(dt) {
+    clock += dt; const s = current(), c = CFG[s], white = s === 'winter', n = want();
+    const wind = WIND * (1 + .5 * Math.sin(clock * .31) + .3 * Math.sin(clock * .83 + 1));
+    const r = panel && panel.isConnected ? panel.getBoundingClientRect() : null, near = r && r.bottom > 0 && r.top < H;
+    let count = bits.length; for (; count < n; count++) bits.push(fresh());
+    bits = bits.filter(b => {
+      b.ph += b.w * dt; const before = b.y, sn = Math.sin(b.ph), cs = Math.cos(b.ph), fade = Math.exp(-2.4 * dt); b.kx *= fade; b.ky *= fade; b.ks *= Math.exp(-1.5 * dt);
+      const vx = wind * (.6 + b.z * .6) + (white ? sn : cs) * c.sway * (.6 + b.z * .5) + b.kx;
+      if (white) b.y += b.v * dt; else { b.y += b.v * (1 - .72 * Math.sin(2 * b.ph)) * dt; turnInAir(b, dt); }      // swoops down into the middle of each swing and floats up out of it
+      b.a += (alpha(b) - b.a) * ease(1.6, dt); b.x += vx * dt; b.y += b.ky * dt;
+      if (b.x > W + 24) b.x -= W + 48; else if (b.x < -24) b.x += W + 48;
+      let gone = b.y > H + 16;
+      if (!gone && near && b.y > before) {
+        const x = b.x - r.left;
+        if (x > 3 && x < w - 3) {
+          if (white && !hole(x)) {
+            const y = r.top + drop(x) - deep(x);
+            if (b.y >= y && before <= y + 4) { const i = Math.round(x / COL), m = b.r * b.r * (b.extra ? 1 : 5) / COL; for (let j = -5; j <= 5; j++) if (snow[i + j] !== undefined) snow[i + j] = Math.min(limit((i + j) * COL), snow[i + j] + m * Math.exp(-j * j / 9) / 5.3); gone = dirty = true; }
+          } else if (b.lands && b.y > r.top - 48 && b.y < r.top + 14 && edge(x) > 7) {
+            const y = r.top + rest(b, x, b.lean).touch;
+            if (b.y >= y && b.y <= y + 7) { if (heapNear(x) < mound(x) && (lying.length < maxLying() || Math.random() < .25)) { touch(b, x, vx, r.top); gone = true; } else b.lands = false; }
+          }
+        }
+      }
+      if (!gone) return true;
+      if (count > n) { count--; return false; }
+      fresh(b); return true;
+    });
+    if (!white) { if (r) settle(dt); }
+    else if (dirty) for (let i = 0; i < snow.length - 1; i++) {      // steep bits slide until the drift is smooth
+      const d = snow[i] - snow[i + 1], m = Math.abs(d) > .7 ? (Math.abs(d) - .7) * .25 * Math.sign(d) : d * .01; snow[i] -= m; snow[i + 1] += m; if (hole(Math.min(w, i * COL))) snow[i] = 0;
+    }
+  }
+  function paint() {
+    sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, sky.width, sky.height); sg.imageSmoothingQuality = 'high';
+    if (current() !== 'winter') for (const b of bits) stamp(sg, S, b, b.x, b.y, b.a, 0);
+    else if (style === 'pixel') { const k = pixelSet(), t = Math.round(T * S); for (const b of bits) { const rows = k[b.i % k.length]; sg.globalAlpha = b.a; sg.fillStyle = isDark() ? '#d3dfee' : b.i % 3 ? '#a9c0df' : '#c0d2eb'; rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') sg.fillRect(Math.round(b.x * S) + (x - (rows[0].length >> 1)) * t, Math.round(b.y * S) + (y - (rows.length >> 1)) * t, t, t); })); } }
+    else { const f = flecks(); for (const b of bits) { const c = Math.cos(b.lean || b.q) * S, n = Math.sin(b.lean || b.q) * S, q = b.r * 64 / 29; sg.globalAlpha = b.a; sg.setTransform(c, n, -n, c, b.x * S, b.y * S); sg.drawImage(f[b.i % 3], -q / 2, -q / 2, q, q); } }
+    sg.globalAlpha = 1; if (dirty && panel) paintCap();
+  }
+
+  /* Brushing it off */
+  let lx = 0, ly = 0, lt = 0;
+  function brush(x, y, t, reach) {
+    const dt = Math.max(8, t - lt), far = t - lt > 160, x0 = far ? x : lx, y0 = far ? y : ly; lx = x; ly = y; lt = t;
+    if (!raf || far || !panel || !panel.isConnected) return;
+    const r = panel.getBoundingClientRect(), top = r.top, white = current() === 'winter', hi = top - (white ? THICK : CFG[current()].deep) - 10, lo = top + 10;
+    if (Math.max(y, y0) < hi || Math.min(y, y0) > lo) return;
+    const at = v => y === y0 ? 0 : clamp((v - y0) / (y - y0), 0, 1), p = y === y0 ? 0 : Math.min(at(hi), at(lo)), q = y === y0 ? 1 : Math.max(at(hi), at(lo)), x1 = x0 + (x - x0) * p, x2 = x0 + (x - x0) * q;      // only the stretch of the stroke that crosses the pile
+    const vx = clamp((x - x0) / dt * 1000, -420, 420), a = Math.min(x1, x2) - r.left - reach, b = Math.max(x1, x2) - r.left + reach;
+    if (white) {
+      for (let i = Math.max(0, a / COL | 0); i <= Math.min(snow.length - 1, b / COL | 0); i++) {
+        const e = Math.min(i * COL - a, b - i * COL) / reach, cut = snow[i] * Math.min(.92, e * 1.4); if (cut < .15) continue;
+        snow[i] -= cut; dirty = true;
+        if (cut > 1.2 && Math.random() < .22 && bits.length < 420) bits.push(Object.assign(fresh(), { x: r.left + i * COL, y: top - snow[i] - rnd(1, cut + 1), r: rnd(1.2, 2.5), z: .8, kx: vx * rnd(.15, .5) + rnd(-26, 26), ky: -rnd(40, 120), extra: true }));
+      }
+    } else {
+      const off = lying.filter(l => l.x >= a && l.x <= b); if (!off.length) return;
+      lying = lying.filter(l => l.x < a || l.x > b);
+      for (const l of off) loose(l, r, vx * rnd(.2, .55) + rnd(-22, 22), -rnd(45, 125));
+      repack();
+    }
+  }
+  const covered = t => t instanceof Element && t.closest('header, [role=menu], [role=dialog], [aria-modal]');      // a menu or pop-up lies over the pile: leave the pile alone
+  addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; covered(e.target) ? lt = 0 : brush(e.clientX, e.clientY, e.timeStamp, 13); }, { passive: true });
+  addEventListener('touchmove', e => { const t = e.touches[0]; covered(e.target) ? lt = 0 : brush(t.clientX, t.clientY, e.timeStamp, 18); }, { passive: true });
+
+  /* Running only when it should */
+  const allowed = () => on && !calm.matches && view === 'dashboard';
+  const paused = () => !!document.querySelector('[aria-modal="true"]');
+  function size() {
+    const nw = document.documentElement.clientWidth, nh = innerHeight, wider = Math.abs(nw - W) > 1; if (!nw) return;      // not on screen
+    const sharp = tune();
+    if (wider || nh > H || sharp) {          // a phone's address bar sliding away only ever makes it taller, once
+      if (W && wider) for (const b of bits) b.x *= nw / W;
+      H = !W || Math.abs(nw - W) > 60 ? nh : Math.max(H, nh); W = nw;
+      sky.width = Math.round(W * S); sky.height = Math.round(H * S); sky.style.zIndex = W < 640 ? 1 : -1; sky.style.width = W + 'px'; sky.style.height = H + 'px';
+    }
+    panel = SEASON_EDGE(); if (!panel) return;      // nothing to land on here: the pile waits
+    panel.style.position = 'relative'; const pw = panel.offsetWidth, old = w, was = String(parts);
+    if (cap.parentNode !== panel) panel.prepend(cap);
+    if (pw) { w = pw; parts = measure(); }
+    if (pw && (pw !== old || sharp || String(parts) !== was)) {
+      cap.width = Math.round((w + MX * 2) * D); cap.height = Math.round((PAD + 24) * D);
+      cap.style.width = cap.width / D + 'px'; cap.style.height = cap.height / D + 'px'; cap.style.left = -panel.clientLeft - MX + 'px'; cap.style.top = -PAD - panel.clientTop + 'px';
+      if (style === 'pixel') col = T; old && !boot && shown === current() + style ? refit(old) : begin();
+    }
+    dirty = true;
+  }
+  function frame(t) {
+    raf = 0; if (!allowed()) return stop();
+    if (boot) {                              // a few milliseconds a frame, then fade in
+      const t0 = performance.now(); let done = false; do done = boot.next().done; while (!done && performance.now() - t0 < 6);
+      if (done) { boot = null; setTimeout(reveal, Math.max(0, 350 - (performance.now() - bootAt))); }
+      last = t; raf = requestAnimationFrame(frame); return;
+    }
+    if (!ready) { last = t; raf = requestAnimationFrame(frame); return; }
+    const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
+    if (!paused()) { quota = 2; step(dt); paint(); quota = Infinity; }
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() { cancelAnimationFrame(raf); raf = 0; sky.remove(); cap.remove(); }
+  function sync() {                          // called after every page render, and when a setting changes
+    if (!allowed()) return stop();
+    if (!sky.isConnected) document.body.prepend(sky);
+    const s = current() + style, other = shown !== s; if (other) shown = '';
+    size(); if (other) { shown = s; if (style === 'pixel') col = T; begin(); }
+    if (!boot && ready) { dirty = true; paint(); } if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  let rs; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(sync, 100); });
+  calm.addEventListener?.('change', sync);
+  new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });   // light or dark mode
+  return {
+    sync, current,
+    get on() { return on; }, get choice() { return choice; }, get calm() { return calm.matches; },
+    toggle() { on = !on; put('deckly:seasonon', on ? '1' : '0'); sync(); },
+    choose(k) { choice = k; put('deckly:season', k); sync(); }
+  };
+})();
+
 /* ---------- Router ---------- */
 function render() {
   if (view !== 'games' && ms) msLeave();          // leaving Minesweeper ends the game
   if (view !== 'study' && view !== 'listen') stopSpeech();
   if (view !== 'listen') stopListen();
   ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes, match: renderMatch, games: renderGames, write: renderWrite, lightning: renderLightning })[view]();
+  seasonFx.sync();                                // falling snow, petals or leaves behind the deck page
   window.scrollTo(0, 0);
 }
 function go(v) { view = v; render(); }
@@ -6831,6 +7470,7 @@ function openPalette() {
     { l: 'Restore from a backup file', k: 'backup', run: pickRestore },
     ...(decks.length ? [{ l: 'Export decks as text', k: 'backup', run: openExport }] : []),
     { l: document.documentElement.classList.contains('dark') ? 'Switch to light mode' : 'Switch to dark mode', k: 'theme', run: () => document.getElementById('theme').click() },
+    ...(seasonFx.calm ? [] : [{ l: seasonFx.on ? 'Turn off the seasonal effect' : 'Turn on the seasonal effect', k: 'theme', run: seasonFx.toggle }]),
     { l: 'Sync with GitHub', k: 'sync', run: openSync },
     ...folders.map(f => ({ l: `Open folder: ${f.name}`, k: 'folder', run: () => { currentFolder = f.id; go('dashboard'); } })),
     ...sortItems(decks, 'title', 'modified').flatMap(d => [
@@ -6903,6 +7543,14 @@ function paintMoreMenu() {
     ${effective ? item('goal', icon.flame.replace('w-4 h-4', 'w-5 h-5'), `Daily goal: ${goal} cards`, 'How many cards to review each day.') : ''}
     ${effective && decks.length ? item('effdecks', icon.edit, `Decks to prioritize: ${effDecksLabel().toLowerCase()}`, 'Choose which decks your due cards come from.') : ''}
     <div class="h-px bg-black/10 dark:bg-white/10 my-2"></div>
+    <button role="menuitemcheckbox" aria-checked="${seasonFx.on && !seasonFx.calm}" ${seasonFx.calm ? 'aria-disabled="true"' : ''} data-mm="fx" class="w-full flex items-start gap-3 text-left px-3 py-2.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+      <span class="flex-1"><span class="block font-semibold">Seasonal effect</span>
+        <span class="block text-xs opacity-60 mt-1">${seasonFx.calm ? 'Off because your device is set to reduce motion.' : !seasonFx.on ? 'A little snow, petals or leaves on your deck page.' : `Showing ${SEASON_WORDS[seasonFx.current()]}${seasonFx.choice === 'auto' ? ', by today’s date' : ''}. Swipe the top of the greeting to brush it off.`}</span></span>
+      <span class="relative shrink-0 mt-1 inline-block w-10 h-6 rounded-full transition-colors ${seasonFx.on && !seasonFx.calm ? 'bg-brand' : 'bg-black/25 dark:bg-white/25'}"><span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" style="${seasonFx.on && !seasonFx.calm ? 'transform:translateX(16px)' : ''}"></span></span>
+    </button>
+    ${seasonFx.on && !seasonFx.calm ? `<div role="group" aria-label="Season" class="mx-3 mt-1.5 flex rounded-lg border border-black/15 dark:border-white/15 overflow-hidden text-[13px] font-medium">${Object.keys(SEASONS).map(k =>
+      `<button role="menuitemradio" aria-checked="${seasonFx.choice === k}" data-mm="fx-${k}" class="flex-1 min-w-0 py-2 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-light ${seasonFx.choice === k ? 'bg-brand text-white' : 'hover:bg-black/5 dark:hover:bg-white/10'}">${SEASONS[k]}</button>`).join('')}</div>` : ''}
+    <div class="h-px bg-black/10 dark:bg-white/10 my-2"></div>
     ${item('backup', icon.download, 'Back up everything', `Decks, folders, pictures and progress in one .json file. Last backup: ${lastBackup() ? fmtDate(lastBackup()) : 'never'}.`)}
     ${item('restore', icon.upload, 'Restore from a backup', 'Adds what’s missing and updates older copies.')}
     ${decks.length ? item('export', icon.download, 'Export decks as text', 'One .txt file, one card per line.') : ''}
@@ -6927,6 +7575,7 @@ document.getElementById('moremenu').addEventListener('click', e => {
   const b = e.target.closest('[data-mm]'); if (!b) return;
   const a = b.dataset.mm;
   if (a === 'eff') { setEffective(!effective); paintMoreMenu(); document.querySelector('[data-mm="eff"]').focus(); return; }   // stays open so the change is visible
+  if (/^fx\b/.test(a)) { a === 'fx' ? seasonFx.calm || seasonFx.toggle() : seasonFx.choose(a.slice(3)); paintMoreMenu(); document.querySelector(`[data-mm="${a}"]`).focus(); return; }
   closeMoreMenu();
   ({ goal: askGoal, effdecks: openEffDecks, backup: backupAll, restore: pickRestore, export: openExport, cmd: openPalette, keys: openShortcuts })[a]();
 });
