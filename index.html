@@ -116,6 +116,7 @@
   #sort { appearance: none; -webkit-appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right .8rem center; background-size: .875rem;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a87' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
   /* A deck's buttons: one row when they fit, otherwise Study on top and the other four side by side */
+  .deckcard, .deckrow { touch-action: manipulation; }      /* a double tap opens the deck instead of zooming */
   .deckcard { container-type: inline-size; }
   .deckacts { display: flex; flex-wrap: wrap; gap: .375rem; }
   @container (max-width: 358px) { .deckacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .deckacts > :first-child { grid-column: 1 / -1; } }
@@ -1833,10 +1834,16 @@ function renderDashboard() {
   });
   q('[data-new]').forEach(b => b.onclick = () => { editingId = null; go('editor'); });
   q('[data-edit]').forEach(b => b.onclick = () => { editingId = b.dataset.edit; go('editor'); });
-  q('[data-study]').forEach(b => b.onclick = () => {
-    studyDeck = decks.find(d => d.id === b.dataset.study);
+  const study = id => {
+    studyDeck = decks.find(d => d.id === id);
     if (!studyDeck.cards.length) return alert('This deck has no cards yet. Edit it to add some.');
     idx = 0; go('study');
+  };
+  q('[data-study]').forEach(b => b.onclick = () => study(b.dataset.study));
+  // Double-clicking a deck (anywhere but its buttons) does the same as its Study button
+  q('article').forEach(a => {
+    a.onmousedown = e => { if (e.detail > 1 && !e.target.closest('button')) e.preventDefault(); };   // don't select the title
+    a.ondblclick = e => { if (!e.target.closest('button, .rowmenu')) study(a.querySelector('[data-study]').dataset.study); };
   });
   q('[data-del]').forEach(b => b.onclick = () => {
     const d = decks.find(x => x.id === b.dataset.del);
