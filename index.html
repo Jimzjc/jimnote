@@ -1274,6 +1274,8 @@ const seasonFx = (() => {
       H = !W || Math.abs(nw - W) > 60 ? nh : Math.max(H, nh); W = nw;
       sky.width = Math.round(W * S); sky.height = Math.round(H * S); sky.style.zIndex = W < 640 ? 1 : -1; sky.style.width = W + 'px'; sky.style.height = H + 'px';
     }
+    const side = document.querySelector('.dash-side'), edge = side ? Math.max(0, side.getBoundingClientRect().right) : 0;
+    sky.style.clipPath = edge ? `inset(0 0 0 ${edge}px)` : '';      // nothing falls over the sidebar
     panel = SEASON_EDGE(); if (!panel) return;      // nothing to land on here: the pile waits
     panel.style.position = 'relative'; const pw = panel.offsetWidth, old = w, was = String(parts);
     if (cap.parentNode !== panel) panel.prepend(cap);
