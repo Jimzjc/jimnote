@@ -12,13 +12,13 @@
 <meta name="application-name" content="JimNote">
 <meta name="theme-color" content="#0f766e">
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>
   // Tailwind: enable class-based dark mode, add our font + accent colors
   tailwind.config = {
     darkMode: 'class',
     theme: { extend: {
-      fontFamily: { sans: ['Figtree', 'system-ui', 'sans-serif'] },
+      fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
       colors: { brand: { DEFAULT: '#0f766e', light: '#2dd4bf' } }
     } }
   };
@@ -58,9 +58,9 @@
   @keyframes mpen { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -18px); } }
   .mpen { animation: mpen .9s ease-out forwards; }
   /* ---------- Card looks (from the index-card design, in JimNote's own colours) ----------
-     Front: the card's usual white (dark: deep green) with faint teal ruled lines and a
-     teal header line. Back: the usual teal with a soft sheen. A small paper stack
-     peeks out behind the study card, and the card lifts toward you as it flips. */
+     Front: white (dark: deep green) with faint teal ruled lines and a teal header line.
+     Back: one plain soft teal. A small paper stack peeks out behind the study card,
+     and the card lifts toward you as it flips. */
   :root { --paper: #ffffff; --rule: rgb(15 118 110 / .09); --hline: rgb(15 118 110 / .45); }
   .dark { --paper: #16211d; --rule: rgb(45 212 191 / .07); --hline: rgb(45 212 191 / .38); }
   .card .face:not(.back), .indexcard {
@@ -73,10 +73,8 @@
   }
   .dark .card .face:not(.back), .dark .indexcard { box-shadow: 0 30px 70px -25px rgb(0 0 0 / .9); }
   .card .face { --hl: 3.4rem; }
-  .card .back {
-    background-image: radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / .14), transparent 55%),
-                      repeating-linear-gradient(115deg, rgb(255 255 255 / .025) 0 2px, transparent 2px 6px);
-  }
+  .card .back { background-color: #d9f1ec; }
+  .dark .card .back { background-color: #1a4a44; }
   /* Write / True or false cards: the header line runs under the card's top row */
   .indexcard { --hl: -10rem; background-position: 0 0, 0 .6rem; overflow: hidden; border-color: rgb(0 0 0 / .1); }
   .dark .indexcard { border-color: rgb(255 255 255 / .1); }
@@ -104,6 +102,50 @@
   .mbar { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: rgb(0 0 0 / .08); }
   .dark .mbar { background: rgb(255 255 255 / .1); }
   .mbar > i { display: block; height: 100%; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  /* ---------- Deck page: sidebar, decks, and today's progress ---------- */
+  .dash { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .dash-side { display: none; }
+  .deckgrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+  /* A deck's buttons: one row when they fit, otherwise Study on top and the other four side by side */
+  .deckcard { container-type: inline-size; }
+  .deckacts { display: flex; flex-wrap: wrap; gap: .375rem; }
+  @container (max-width: 358px) { .deckacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .deckacts > :first-child { grid-column: 1 / -1; } }
+  @media (min-width: 1024px) {
+    .dash { min-height: calc(100vh - 8rem); grid-template-columns: 14rem minmax(0, 1fr); column-gap: 2rem; grid-template-rows: auto auto 1fr; }
+    .dash > * { grid-column: 2; }
+    .dash > .dash-side { display: block; grid-column: 1; grid-row: 1 / span 3; margin: -2rem 0; border-right: 1px solid rgb(0 0 0 / .08); }
+    .dark .dash > .dash-side { border-color: rgb(255 255 255 / .08); }
+    .dash-nav { position: sticky; top: 4rem; max-height: calc(100vh - 4rem); min-height: 24rem; overflow-y: auto; padding: 1.75rem 1rem 1.5rem 0; scrollbar-width: thin; scrollbar-color: rgb(127 127 127 / .35) transparent; }
+  }
+  @media (min-width: 1280px) {
+    html:not(.eff-off) .dash.rail { grid-template-columns: 14rem minmax(0, 1fr) 17rem; grid-template-rows: auto 1fr; }
+    .dash.rail > #hero { grid-column: 3; grid-row: 1 / span 2; align-self: start; position: sticky; top: 6rem; }
+    html:not(.eff-off) .dash.rail > .dash-side { grid-row: 1 / span 2; }
+    .rail .heat i { width: 10px; height: 10px; }
+    .rail .heat { gap: 2px; }
+  }
+  .navitem { display: flex; width: 100%; align-items: center; gap: .625rem; padding: .4375rem .625rem; border-radius: .5rem; font-size: .875rem; text-align: left; color: rgb(0 0 0 / .68); transition: background-color .15s, color .15s; }
+  .dark .navitem { color: rgb(255 255 255 / .68); }
+  .navitem:hover { background: rgb(0 0 0 / .045); color: inherit; }
+  .dark .navitem:hover { background: rgb(255 255 255 / .07); }
+  .navitem:focus-visible { outline: 2px solid #2dd4bf; outline-offset: -2px; }
+  .navitem[aria-current] { background: rgb(15 118 110 / .1); color: #0f766e; font-weight: 600; }
+  .dark .navitem[aria-current] { background: rgb(45 212 191 / .13); color: #2dd4bf; }
+  .navitem:disabled { opacity: .45; pointer-events: none; }
+  .navitem svg { width: 1.125rem; height: 1.125rem; flex: none; }
+  .navitem > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .navitem > small { font-size: .75rem; opacity: .65; font-variant-numeric: tabular-nums; }
+  .navhead { padding: 0 .625rem; margin: 1.5rem 0 .375rem; font-size: .75rem; font-weight: 600; opacity: .55; }
+  .navhead:first-child { margin-top: 0; }
+  /* The greeting: a soft sky. The sky is its own clipped layer, so snow and leaves can still pile up on the panel's top edge. */
+  #greeting { position: relative; color: #0b3b37; }
+  .sky { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: linear-gradient(165deg, #8ccbc3 0%, #c3e4de 48%, #f6eddd 100%); }
+  .sky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dark #greeting { color: #e3f4f0; }
+  .dark .sky { background: linear-gradient(165deg, #0b2f2d 0%, #124c47 55%, #2c5a50 100%); }
+  .dark .sky svg { opacity: .12; }
+  #searchbar { display: none; }
+  @media (min-width: 768px) { body[data-view="dashboard"] #searchbar:not([hidden]) { display: flex; } }
   .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
   .heat i { width: 11px; height: 11px; border-radius: 3px; background: rgb(0 0 0 / .07); }
   .dark .heat i { background: rgb(255 255 255 / .08); }
@@ -177,13 +219,17 @@
   @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .zap, .floatup { animation: none; } }
 </style>
 </head>
-<body class="font-sans bg-[#f2f6f4] text-[#14231e] dark:bg-[#0d1512] dark:text-[#e6f0ec] min-h-screen transition-colors">
+<body class="font-sans bg-white text-[#0f1514] dark:bg-[#0b1110] dark:text-[#e8efed] min-h-screen transition-colors">
 
-<header class="sticky top-0 z-10 backdrop-blur bg-[#f2f6f4]/85 dark:bg-[#0d1512]/85 border-b border-black/10 dark:border-white/10">
-  <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-    <button id="home" class="flex items-center gap-2 text-xl font-bold tracking-tight hover:text-brand dark:hover:text-brand-light transition-colors">
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>
+<header class="sticky top-0 z-10 backdrop-blur bg-white/85 dark:bg-[#0b1110]/85 border-b border-black/10 dark:border-white/10">
+  <div class="max-w-[90rem] mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-4">
+    <button id="home" class="flex items-center gap-2 text-lg font-semibold tracking-tight hover:text-brand dark:hover:text-brand-light transition-colors">
+      <svg class="w-6 h-6 text-brand dark:text-brand-light" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>
       JimNote
+    </button>
+    <button id="searchbar" hidden class="flex-1 max-w-md items-center gap-2.5 h-9 px-3.5 rounded-full border border-black/10 dark:border-white/15 text-sm text-black/60 dark:text-white/60 hover:border-black/25 dark:hover:border-white/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <span class="flex-1 text-left">Search cards</span><kbd class="px-1.5 rounded border border-black/10 dark:border-white/15 font-mono text-xs">/</kbd>
     </button>
     <div class="flex items-center gap-1">
     <span id="streakchip" class="hidden"></span>
@@ -199,7 +245,7 @@
       <button id="morebtn" aria-label="More options" aria-haspopup="menu" aria-expanded="false" title="More options" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors">
         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
-      <div id="moremenu" role="menu" aria-label="More options" class="hidden absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-2rem))] max-h-[calc(100vh-5rem)] overflow-auto rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 shadow-2xl p-2 z-30"></div>
+      <div id="moremenu" role="menu" aria-label="More options" class="hidden absolute right-0 top-full mt-2 w-[min(22rem,calc(100vw-2rem))] max-h-[calc(100vh-5rem)] overflow-auto rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 shadow-2xl p-2 z-30"></div>
     </div>
     </div>
   </div>
@@ -277,7 +323,7 @@ function notify(msg) {
   let box = document.getElementById('toast');
   if (!box) {
     box = document.createElement('div'); box.id = 'toast'; box.setAttribute('role', 'status');
-    box.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] max-w-[90vw] px-4 py-3 rounded-xl bg-[#14231e] text-white dark:bg-white dark:text-[#14231e] shadow-2xl text-sm font-medium transition-opacity duration-300 opacity-0 pointer-events-none';
+    box.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-[70] max-w-[90vw] px-4 py-3 rounded-xl bg-[#14231e] text-white dark:bg-white dark:text-[#0f1514] shadow-2xl text-sm font-medium transition-opacity duration-300 opacity-0 pointer-events-none';
     document.body.appendChild(box);
   }
   box.textContent = msg; box.classList.remove('opacity-0');
@@ -358,7 +404,10 @@ async function compressImage(file) {
 /* Reusable styles */
 const btnPrimary = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-brand text-white font-medium hover:bg-teal-800 active:scale-[.98] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light';
 const btnGhost = 'inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-black/15 dark:border-white/15 font-medium hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light';
-const input = 'w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#16211d] border border-black/15 dark:border-white/15 focus:outline-none focus:ring-2 focus:ring-brand/60 placeholder:text-black/35 dark:placeholder:text-white/30';
+// Deck page: the same two buttons as pills, and a small one for the deck cards
+const pill = s => s.replace('rounded-lg', 'rounded-full') + ' !px-4 !py-2 text-sm whitespace-nowrap';
+const pillSm = s => s.replace('rounded-lg', 'rounded-full') + ' justify-center !gap-1.5 !px-2.5 min-h-[2.75rem] sm:min-h-[2.125rem] !py-0 text-sm whitespace-nowrap';
+const input = 'w-full px-3 py-2.5 rounded-lg bg-white dark:bg-[#141c1a] border border-black/15 dark:border-white/15 focus:outline-none focus:ring-2 focus:ring-brand/60 placeholder:text-black/35 dark:placeholder:text-white/30';
 /* ---------- In-page dialogs ----------
    The browser's own prompt() box looks out of place and is silently blocked in
    some places (for example inside a preview frame). This draws a text box
@@ -368,8 +417,8 @@ function dialog({ title, message = '', value = null, ok = 'OK', cancel = 'Cancel
     const wrap = document.createElement('div');
     wrap.className = 'fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
     wrap.innerHTML = `
-      <form role="dialog" aria-modal="true" aria-label="${esc(title)}" class="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
-        <h2 class="text-xl font-bold">${esc(title)}</h2>
+      <form role="dialog" aria-modal="true" aria-label="${esc(title)}" class="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+        <h2 class="text-xl font-semibold">${esc(title)}</h2>
         ${message ? `<p class="mt-2 opacity-80 break-words">${esc(message)}</p>` : ''}
         ${value !== null ? `<input id="dlg-in" autocomplete="off" class="${input} mt-4" placeholder="${esc(placeholder)}" value="${esc(value)}">` : ''}
         <div class="flex justify-end gap-3 mt-5">
@@ -592,9 +641,9 @@ function openSync() {
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Sync with GitHub" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Sync with GitHub" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-2">
-        <h2 class="text-xl font-bold">Sync with GitHub</h2>
+        <h2 class="text-xl font-semibold">Sync with GitHub</h2>
         <button id="sy-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <p class="text-sm opacity-70 mb-4">Saves your decks to a private gist on your GitHub account so every device stays in step.</p>
@@ -1272,13 +1321,17 @@ function render() {
   if (view !== 'games' && ms) msLeave();          // leaving Minesweeper ends the game
   if (view !== 'study' && view !== 'listen') stopSpeech();
   if (view !== 'listen') stopListen();
+  $app.className = (view === 'dashboard' ? 'max-w-[90rem] lg:px-6' : 'max-w-4xl') + ' mx-auto px-4 py-8';   // the deck page is wide
   ({ dashboard: renderDashboard, editor: renderEditor, study: renderStudy, quiz: renderQuiz, listen: renderListen, notes: renderNotes, match: renderMatch, games: renderGames, write: renderWrite, lightning: renderLightning })[view]();
+  document.body.dataset.view = view;
+  document.getElementById('searchbar').hidden = !decks.length;
   seasonFx.sync();                                // falling snow, petals or leaves behind the deck page
   window.scrollTo(0, 0);
 }
 function go(v) { view = v; render(); }
 
 /* ---------- Dashboard ---------- */
+icon.decks = '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/></svg>';
 icon.folder = '<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 // Sort a list either A-Z by a name field, or newest-first by a timestamp field
@@ -1329,7 +1382,7 @@ function exportDecks(list) {
 function openDeckPicker({ title, text, ok, picked = [], note = () => '', onOk }) {
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
-  const row = d => `<label class="flex items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 cursor-pointer">
+  const row = d => `<label class="flex items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 cursor-pointer">
       <input type="checkbox" data-xd="${d.id}" data-xin="${d.folderId || ''}" ${picked.includes(d.id) ? 'checked' : ''} class="accent-teal-700 w-4 h-4 shrink-0">
       <span class="flex-1 min-w-0 truncate">${esc(d.title)}</span>
       <span class="text-xs opacity-60 shrink-0">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${note(d)}</span></label>`;
@@ -1338,10 +1391,10 @@ function openDeckPicker({ title, text, ok, picked = [], note = () => '', onOk })
   // All start closed, unless there is only one group. With no folders at all, the decks are a plain list.
   const filled = new Set(decks.map(d => d.folderId || '')).size;
   const group = (label, ds, fid) => !ds.length ? '' : !folders.length ? `<div class="space-y-1.5">${ds.sort(byTitle).map(row).join('')}</div>` : `<div>
-    <div class="sticky top-0 z-10 flex items-center rounded-lg bg-[#e4ece8] dark:bg-[#1d2b26] border border-black/10 dark:border-white/10">
+    <div class="sticky top-0 z-10 flex items-center rounded-lg bg-[#eef6f4] dark:bg-[#1b2624] border border-black/10 dark:border-white/10">
       <label class="p-3 cursor-pointer flex"><input type="checkbox" data-xf="${fid}" aria-label="Select all decks in ${esc(label)}" class="accent-teal-700 w-4 h-4 shrink-0"></label>
       <button type="button" data-xt="${fid}" aria-expanded="${filled === 1}" class="flex-1 min-w-0 flex items-center gap-3 py-2.5 pr-3 text-left rounded-lg">
-        <span class="font-bold flex-1 min-w-0 truncate">${esc(label)}</span>
+        <span class="font-semibold flex-1 min-w-0 truncate">${esc(label)}</span>
         <span data-xn="${fid}" class="text-xs opacity-70 shrink-0"></span>
         <svg class="w-5 h-5 shrink-0 opacity-70 transition-transform${filled === 1 ? ' rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
@@ -1352,7 +1405,7 @@ function openDeckPicker({ title, text, ok, picked = [], note = () => '', onOk })
     group('No folder', decks.filter(d => !d.folderId), '')
   ].join('');
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="${title}" class="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="${title}" class="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-3">
         <p><strong>${title}.</strong> <span class="opacity-70">${text}</span></p>
         <button id="xp-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -1568,32 +1621,35 @@ async function restoreRun(file) {
 
 function deckCard(d) {
   const ni = d.cards.filter(c => c.image).length;
-  return `<article class="min-w-0 rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition">
-    <h3 class="text-lg font-bold truncate">${esc(d.title)}</h3>
-    <p class="text-sm opacity-60 mt-1">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${ni ? ` · ${ni} image${ni === 1 ? '' : 's'}` : ''}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</p>
+  const quiet = 'grid place-items-center w-11 h-11 sm:w-8 sm:h-8 rounded-lg opacity-55 hover:opacity-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ';
+  const act = (k, label) => `<button data-${k}="${d.id}" class="${pillSm(btnGhost)}">${label}</button>`;
+  return `<article class="deckcard min-w-0 flex flex-col rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-5 hover:border-brand/50 dark:hover:border-brand-light/50 transition-colors">
+    <div class="flex items-start gap-2">
+      <div class="min-w-0 flex-1"><h3 class="text-[17px] leading-6 font-semibold tracking-tight truncate" title="${esc(d.title)}">${esc(d.title)}</h3>
+        <p class="text-sm opacity-60 mt-0.5">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}${ni ? ` · ${ni} image${ni === 1 ? '' : 's'}` : ''}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</p></div>
+      <div class="flex shrink-0 -mr-2 -mt-1.5 sm:-mt-1">
+        <button data-edit="${d.id}" aria-label="Edit deck" title="Edit deck" class="${quiet}hover:bg-black/5 dark:hover:bg-white/10">${icon.edit.replace('w-5 h-5', 'w-[18px] h-[18px]')}</button>
+        <button data-del="${d.id}" aria-label="Delete deck" title="Delete deck" class="${quiet}hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400">${icon.trash.replace('w-5 h-5', 'w-[18px] h-[18px]')}</button>
+      </div>
+    </div>
     ${d.cards.length ? masteryHTML(d) : ''}
-    <div class="mt-5 flex flex-wrap items-center gap-2">
-      <button data-study="${d.id}" class="${btnPrimary} !py-2">${icon.play} Study</button>
-      <button data-quiz="${d.id}" class="${btnGhost} !py-2">Quiz</button>
-      <button data-write="${d.id}" class="${btnGhost} !py-2">Write</button>
-      <button data-match="${d.id}" class="${btnGhost} !py-2">Match</button>
-      <button data-notes="${d.id}" class="${btnGhost} !py-2">${icon.notes} Notes${d.notes && d.notes.length ? ` <span class="text-xs opacity-60">(${d.notes.length})</span>` : ''}</button>
-      <button data-edit="${d.id}" aria-label="Edit deck" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
-      <button data-del="${d.id}" aria-label="Delete deck" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition ml-auto">${icon.trash}</button>
+    <div class="deckacts mt-auto pt-5">
+      <button data-study="${d.id}" class="${pillSm(btnPrimary)}">${icon.play.replace('w-5 h-5', 'w-4 h-4')} Study</button>
+      ${act('quiz', 'Quiz')}${act('write', 'Write')}${act('match', 'Match')}${act('notes', `Notes${d.notes && d.notes.length ? ` <span class="text-xs opacity-60">${d.notes.length}</span>` : ''}`)}
     </div>
   </article>`;
 }
 
 function folderCard(f) {
   const n = decks.filter(d => d.folderId === f.id).length;
-  return `<div data-open="${f.id}" tabindex="0" role="link" class="min-w-0 cursor-pointer rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 flex items-center gap-3 hover:border-brand dark:hover:border-brand-light hover:-translate-y-0.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+  return `<div data-open="${f.id}" tabindex="0" role="link" class="min-w-0 cursor-pointer rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 pl-4 pr-2 py-3 flex items-center gap-3 hover:border-brand/50 dark:hover:border-brand-light/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
     <span class="text-brand dark:text-brand-light">${icon.folder}</span>
     <div class="min-w-0 flex-1">
-      <h3 class="font-bold truncate">${esc(f.name)}</h3>
+      <h3 class="font-semibold truncate" title="${esc(f.name)}">${esc(f.name)}</h3>
       <p class="text-sm opacity-60">${n} deck${n === 1 ? '' : 's'}</p>
     </div>
-    <button data-rename="${f.id}" aria-label="Rename folder" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
-    <button data-delfolder="${f.id}" aria-label="Delete folder" class="p-2 rounded-lg hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button>
+    <button data-rename="${f.id}" aria-label="Rename folder" title="Rename folder" class="p-3 sm:p-2 -ml-2 rounded-lg opacity-55 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
+    <button data-delfolder="${f.id}" aria-label="Delete folder" title="Delete folder" class="p-3 sm:p-2 -ml-2 rounded-lg opacity-55 hover:opacity-100 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 transition">${icon.trash}</button>
   </div>`;
 }
 
@@ -1605,47 +1661,65 @@ function renderDashboard() {
   const folderList = currentFolder ? [] : sortItems(folders.map(f => ({ ...f, mod: folderModified(f) })), 'name', 'mod');
   const empty = !deckList.length && !folderList.length;
 
-  $app.innerHTML = `
+  // What you can do here besides opening a deck. In the sidebar on a computer, under the heading on a phone.
+  const noStars = folder && deckList.length && !starredDeck(currentFolder).cards.length;
+  const practice = [
+    deckList.length && (folder || !folders.length) && ['games', icon.games, 'Games'],
+    folder && deckList.length && canSpeak && ['listen', icon.speaker, 'Read aloud'],
+    folder && deckList.length && ['mixquiz', icon.play, 'Mixed quiz'],
+    folder && deckList.length && ['starred', icon.star, 'Starred cards', noStars]
+  ].filter(Boolean);
+  const data = [decks.length && ['exportall', icon.download, 'Export'], decks.length && ['backup', icon.download, 'Back up'], ['restore', icon.upload, 'Restore']].filter(Boolean);
+  const starTip = 'title="No starred cards in this folder yet. Tap the star on a card while studying."';
+  const navBtn = ([k, ic, label, off]) => off ? `<div ${starTip}><button disabled class="navitem">${ic}<span>${label}</span></button></div>` : `<button data-${k} class="navitem">${ic}<span>${label}</span></button>`;
+  const pillBtn = ([k, ic, label, off]) => off ? `<span class="inline-flex cursor-not-allowed" ${starTip}><button disabled class="${pill(btnGhost)} opacity-40 pointer-events-none">${ic} ${label}</button></span>` : `<button data-${k} class="${pill(btnGhost)}">${ic} ${label}</button>`;
+  const place = (id, ic, label, n) => `<button data-nav="${id}" ${(currentFolder || '') === id ? 'aria-current="page"' : ''} class="navitem" title="${label}">${ic}<span>${label}</span><small>${n}</small></button>`;
+  const backupNote = decks.length ? `Clearing browser data deletes your decks. Last backup: ${lastBackup() ? fmtDate(lastBackup()) : 'never'}.` : '';
+  const rail = !folder && decks.length, navTop = ($app.querySelector('.dash-nav') || {}).scrollTop || 0;
+
+  $app.innerHTML = `<div class="dash ${rail ? 'rail' : ''}">
+    <aside class="dash-side"><nav class="dash-nav" aria-label="Decks and folders">
+      <p class="navhead">Library</p>
+      ${place('', icon.decks, 'All decks', decks.length)}
+      ${sortItems(folders.map(f => ({ ...f, mod: folderModified(f) })), 'name', 'mod').map(f => place(f.id, icon.folder, esc(f.name), decks.filter(d => d.folderId === f.id).length)).join('')}
+      <button data-newfolder class="navitem">${icon.plus}<span>New folder</span></button>
+      ${practice.length ? `<p class="navhead">${folder ? 'Practice this folder' : 'Practice'}</p>${practice.map(navBtn).join('')}` : ''}
+      <p class="navhead">Your data</p>${data.map(navBtn).join('')}
+      ${backupNote ? `<p class="px-2.5 mt-2 text-xs leading-relaxed opacity-60">${backupNote}</p>` : ''}
+    </nav></aside>
     ${!folder ? greetingHTML() : ''}
-    ${!folder && decks.length ? heroHTML() : ''}
-    ${folder ? `<button data-up class="${btnGhost} !py-2 mb-4">${icon.left} All decks</button>` : ''}
-    <div class="flex items-end justify-between gap-4 mb-6 flex-wrap">
-      <div><div class="flex items-center gap-2"><h1 class="text-3xl sm:text-4xl font-bold tracking-tight break-words">${folder ? esc(folder.name) : 'Your decks'}</h1>
-        ${decks.length ? `<button data-search aria-label="Search cards" title="Search cards (/)" class="p-2 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.search}</button>` : ''}</div>
-      <p class="opacity-60 mt-1">${folder ? deckList.length + ' deck' + (deckList.length === 1 ? '' : 's') + ' in this folder' : 'Saved on this device'}</p></div>
-      <div class="flex gap-2 flex-wrap">
-        ${folder ? '' : `<button data-newfolder class="${btnGhost}">${icon.folder.replace('w-6 h-6', 'w-5 h-5')} New folder</button>`}
-        ${deckList.length && (folder || !folders.length) ? `<button data-games class="${btnGhost}">${icon.games} Games</button>` : ''}
-        ${folder && deckList.length && canSpeak ? `<button data-listen class="${btnGhost}">${icon.speaker} Read aloud</button>` : ''}
-        ${folder && deckList.length ? `<button data-mixquiz class="${btnGhost}">${icon.play} Mixed quiz</button>` : ''}
-        ${folder && deckList.length ? (starredDeck(currentFolder).cards.length
-          ? `<button data-starred class="${btnGhost}">${icon.star} Starred cards</button>`
-          : `<span class="inline-flex cursor-not-allowed" title="No starred cards in this folder yet. Tap the star on a card while studying."><button disabled aria-disabled="true" class="${btnGhost} opacity-40 pointer-events-none">${icon.star} Starred cards</button></span>`) : ''}
-        <button data-new class="${btnPrimary}">${icon.plus} Create new deck</button>
+    ${rail ? heroHTML() : ''}
+    <div class="min-w-0">
+      ${folder ? `<button data-up class="${pill(btnGhost)} lg:hidden mb-4">${icon.left} All decks</button>` : ''}
+      <div class="flex items-end justify-between gap-x-6 gap-y-4 mb-6 flex-wrap">
+        <div class="min-w-0"><div class="flex items-center gap-1"><h1 class="min-w-0 text-[26px] leading-8 font-semibold tracking-tight break-words">${folder ? esc(folder.name) : 'Your decks'}</h1>
+          ${decks.length ? `<button data-search aria-label="Search cards" title="Search cards (/)" class="md:hidden p-3 -my-2 rounded-lg opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.search}</button>` : ''}</div>
+        <p class="text-sm opacity-60 mt-1">${folder ? deckList.length + ' deck' + (deckList.length === 1 ? '' : 's') + ' in this folder' : 'Saved on this device'}</p></div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <label for="sort" class="sr-only sm:not-sr-only text-sm opacity-60">Sort by</label>
+          <select id="sort" class="${input.replace('rounded-lg', 'rounded-full')} !w-auto !py-1.5 text-sm min-h-[2.375rem]">
+            <option value="modified" ${sort === 'modified' ? 'selected' : ''}>Date modified</option>
+            <option value="az" ${sort === 'az' ? 'selected' : ''}>A to Z</option>
+          </select>
+          <button data-new class="${pill(btnPrimary)}">${icon.plus} Create new deck</button>
+        </div>
       </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-2 mb-6">
-      <label for="sort" class="text-sm opacity-60">Sort by</label>
-      <select id="sort" class="${input} !w-auto !py-1.5">
-        <option value="modified" ${sort === 'modified' ? 'selected' : ''}>Date modified</option>
-        <option value="az" ${sort === 'az' ? 'selected' : ''}>A to Z</option>
-      </select>
-      <div class="flex flex-wrap gap-2 ml-auto">
-        ${decks.length ? `<button id="exportall" class="${btnGhost} !py-1.5">${icon.download} Export</button>
-        <button id="backup" class="${btnGhost} !py-1.5">${icon.download} Back up</button>` : ''}
-        <button data-restore class="${btnGhost} !py-1.5">${icon.upload} Restore</button>
-      </div>
-    </div>
-    <input type="file" id="restorefile" accept=".json,application/json" class="hidden">
-    ${decks.length ? `<p class="text-xs opacity-60 -mt-3 mb-5">Clearing browser data deletes your decks. Last backup: ${lastBackup() ? fmtDate(lastBackup()) : 'never'}.</p>` : ''}
-    ${folderList.length ? `<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
-    ${deckList.length ? `<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">${deckList.map(deckCard).join('')}</div>` : ''}
-    ${empty ? `<div class="text-center py-20 rounded-2xl border-2 border-dashed border-black/15 dark:border-white/15">
+      ${!folder || practice.length ? `<div class="lg:hidden flex flex-wrap gap-2 mb-6">
+        ${folder ? '' : `<button data-newfolder class="${pill(btnGhost)}">${icon.folder.replace('w-6 h-6', 'w-5 h-5')} New folder</button>`}${practice.map(pillBtn).join('')}</div>` : ''}
+      <input type="file" id="restorefile" accept=".json,application/json" class="hidden">
+      ${folderList.length ? `<div class="deckgrid !gap-3 mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
+      ${deckList.length ? `<div class="deckgrid">${deckList.map(deckCard).join('')}</div>` : ''}
+      ${empty ? `<div class="text-center px-4 py-20 rounded-xl border-2 border-dashed border-black/15 dark:border-white/15">
         <p class="text-lg font-medium">${folder ? 'This folder is empty' : 'No decks yet'}</p>
-        <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}`;
+        <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}
+      <div class="lg:hidden mt-10 pt-6 border-t border-black/10 dark:border-white/10"><h2 class="text-sm font-semibold mb-3">Your data</h2>
+        <div class="flex flex-wrap gap-2">${data.map(pillBtn).join('')}</div>${backupNote ? `<p class="text-xs opacity-60 mt-3">${backupNote}</p>` : ''}</div>
+    </div></div>`;
+  $app.querySelector('.dash-nav').scrollTop = navTop;
 
   if (!folder) { wireWeather(); loadWeather(); mountEgg(); }
   const q = sel => $app.querySelectorAll(sel);
+  q('[data-nav]').forEach(b => b.onclick = () => { currentFolder = b.dataset.nav || null; render(); });
   q('[data-up]').forEach(b => b.onclick = () => { currentFolder = null; render(); });
   document.getElementById('sort').onchange = e => {
     sort = e.target.value;
@@ -1695,10 +1769,8 @@ function renderDashboard() {
   const rf = document.getElementById('restorefile');
   q('[data-restore]').forEach(b => b.onclick = () => rf.click());
   rf.onchange = () => { if (rf.files[0]) restoreFrom(rf.files[0]); };
-  const bk = document.getElementById('backup');
-  if (bk) bk.onclick = backupAll;
-  const ea = document.getElementById('exportall');
-  if (ea) ea.onclick = openExport;
+  q('[data-backup]').forEach(b => b.onclick = backupAll);
+  q('[data-exportall]').forEach(b => b.onclick = openExport);
   q('[data-search]').forEach(b => b.onclick = openSearch);
   q('[data-starred]').forEach(b => b.onclick = () => {
     const sd = starredDeck(currentFolder);
@@ -1744,19 +1816,19 @@ function openImport(onDone) {
   const radio = (name, val, label, on) => `<label class="flex items-center gap-2 py-1.5 cursor-pointer"><input type="radio" name="${name}" value="${val}" ${on ? 'checked' : ''} class="accent-teal-700 w-4 h-4"> ${label}</label>`;
   const custom = (name, id) => `<label class="flex items-center gap-2 py-1.5 cursor-pointer"><input type="radio" name="${name}" value="custom" class="accent-teal-700 w-4 h-4"><input id="${id}" placeholder="Custom" class="${input} !py-1.5 !w-36"></label>`;
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Import cards" class="w-full sm:max-w-2xl max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Import cards" class="w-full sm:max-w-2xl max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-3">
         <p><strong>Import your data.</strong> <span class="opacity-70">Paste from Word, Excel, Google Docs, or a JimNote .txt export.</span></p>
         <button id="imp-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <textarea id="imp-text" rows="7" class="${input} font-mono text-sm" placeholder="Word 1&#9;Definition 1&#10;Word 2&#9;Definition 2&#10;Word 3&#9;Definition 3"></textarea>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-        <fieldset><legend class="font-bold mb-1">Between term and definition</legend>
+        <fieldset><legend class="font-semibold mb-1">Between term and definition</legend>
           ${radio('td', 'tab', 'Tab', true)}${radio('td', 'comma', 'Comma')}${custom('td', 'td-custom')}</fieldset>
-        <fieldset><legend class="font-bold mb-1">Between cards</legend>
+        <fieldset><legend class="font-semibold mb-1">Between cards</legend>
           ${radio('cd', 'nl', 'New line', true)}${radio('cd', 'semi', 'Semicolon')}${custom('cd', 'cd-custom')}</fieldset>
       </div>
-      <h3 class="text-lg font-bold mt-5">Preview <span id="imp-count" class="text-sm font-normal opacity-60"></span></h3>
+      <h3 class="text-lg font-semibold mt-5">Preview <span id="imp-count" class="text-sm font-normal opacity-60"></span></h3>
       <div id="imp-preview" class="mt-2 space-y-1.5 text-sm"></div>
       <div class="flex justify-end gap-3 mt-5">
         <button id="imp-cancel" class="${btnGhost}">Cancel</button>
@@ -1778,7 +1850,7 @@ function openImport(onDone) {
     $('#imp-count').textContent = parsed.length + ' card' + (parsed.length === 1 ? '' : 's');
     $('#imp-go').disabled = !parsed.length;
     $('#imp-preview').innerHTML = parsed.length
-      ? parsed.slice(0, 8).map(c => `<div class="grid grid-cols-2 gap-3 p-2 rounded-lg bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10"><span class="truncate">${esc(c.term)}</span><span class="truncate opacity-70">${esc(c.definition)}</span></div>`).join('')
+      ? parsed.slice(0, 8).map(c => `<div class="grid grid-cols-2 gap-3 p-2 rounded-lg bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10"><span class="truncate">${esc(c.term)}</span><span class="truncate opacity-70">${esc(c.definition)}</span></div>`).join('')
         + (parsed.length > 8 ? `<p class="opacity-60 pt-1">and ${parsed.length - 8} more</p>` : '')
       : '<p class="opacity-60">Nothing to preview yet.</p>';
   };
@@ -1815,7 +1887,7 @@ function imgPrevHTML(id) {
     : `<p class="text-sm opacity-60">This image hasn’t synced to this device yet.</p>`;
 }
 function rowHTML(t = '', df = '', starred = false, img = '') {
-  return `<div ${starred ? 'data-star="1" ' : ''}data-img="${esc(img || '')}" class="row grid grid-cols-[1fr_auto_auto] gap-2 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10">
+  return `<div ${starred ? 'data-star="1" ' : ''}data-img="${esc(img || '')}" class="row grid grid-cols-[1fr_auto_auto] gap-2 p-3 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10">
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
       <input class="${input} term" placeholder="Term" value="${esc(t)}">
       <input class="${input} def" placeholder="Definition" value="${esc(df)}">
@@ -1831,7 +1903,7 @@ function renderEditor() {
   const cards = deck ? deck.cards : [{ term: '', definition: '' }, { term: '', definition: '' }, { term: '', definition: '' }];
   $app.innerHTML = `
     <div class="flex items-center justify-between gap-3 flex-wrap mb-6">
-      <h1 class="text-3xl font-bold tracking-tight">${deck ? 'Edit deck' : 'New deck'}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight">${deck ? 'Edit deck' : 'New deck'}</h1>
       <button id="savetop" class="${btnPrimary} !py-2">Save deck</button>
     </div>
     <label class="block text-sm font-medium mb-1" for="title">Title or subject</label>
@@ -2160,7 +2232,7 @@ function renderListen() {
 }
 function stepper(key, label) {
   const b = 'w-10 h-10 text-xl font-medium hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light';
-  return `<div class="flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d]">
+  return `<div class="flex items-center justify-between gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a]">
     <span class="font-medium">${label}</span>
     <div role="group" aria-label="${label}" class="inline-flex items-center rounded-lg border border-black/15 dark:border-white/15">
       <button type="button" data-step="${key}" data-dir="-1" aria-label="Decrease" class="${b} rounded-l-lg">&minus;</button>
@@ -2174,17 +2246,17 @@ function renderListenPick() {
   q.picked = q.picked.filter(id => list.some(d => d.id === id));
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
     <div class="mb-4"><button id="lexit" class="${btnGhost} !py-2">${icon.left} Decks</button></div>
-    <h1 class="text-3xl font-bold tracking-tight break-words">Read aloud${folder ? ': ' + esc(folder.name) : ''}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight break-words">Read aloud${folder ? ': ' + esc(folder.name) : ''}</h1>
     <p class="opacity-60 mt-1 mb-5">Choose the decks to listen to. Each card is read as the term, a short pause, then the definition.</p>
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <button id="lall" class="${btnGhost} !py-1.5">Select all</button>
       <button id="lnone" class="${btnGhost} !py-1.5">Clear</button>
     </div>
-    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
+    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
       <input type="checkbox" data-ldeck="${d.id}" ${q.picked.includes(d.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
       <span class="min-w-0 flex-1"><span class="block font-medium truncate">${esc(d.title)}</span>
       <span class="block text-sm opacity-60">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></span></label>`).join('')}</div>
-    <h2 class="text-lg font-bold mt-6 mb-2">How many times?</h2>
+    <h2 class="text-lg font-semibold mt-6 mb-2">How many times?</h2>
     <div class="space-y-2">${stepper('t', 'Read each term')}${stepper('d', 'Read each definition')}</div>
     <div class="flex items-center gap-2 mt-3 text-sm flex-wrap">${voiceMenuHTML()}</div>
     <label class="flex items-center gap-3 mt-3 cursor-pointer"><input type="checkbox" id="lshuf" ${q.shuffle ? 'checked' : ''} class="w-5 h-5 accent-teal-700"><span>Shuffle the cards</span></label>
@@ -2229,11 +2301,11 @@ function renderListenPlay() {
       <button id="lback" class="${btnGhost} !py-2">${icon.left} Choose decks</button>
       <span class="text-sm opacity-60">Term &times;${pad2(q.t)} · Definition &times;${pad2(q.d)}</span>
     </div>
-    <h1 class="text-xl font-bold truncate">${esc(q.title)}</h1>
+    <h1 class="text-xl font-semibold truncate">${esc(q.title)}</h1>
     <div class="h-1.5 rounded-full bg-black/10 dark:bg-white/10 my-3 overflow-hidden"><div id="lbar" class="h-full bg-brand dark:bg-brand-light transition-all duration-300"></div></div>
     <p id="lcount" class="text-sm opacity-60 mb-4"></p>
-    <div id="lterm" class="rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 shadow p-6 sm:p-8 mb-3 transition">
-      <p class="text-sm opacity-50 mb-2">Term</p><p id="lterm-t" class="text-2xl sm:text-3xl font-bold break-words"></p></div>
+    <div id="lterm" class="rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 shadow p-6 sm:p-8 mb-3 transition">
+      <p class="text-sm opacity-50 mb-2">Term</p><p id="lterm-t" class="text-2xl sm:text-3xl font-semibold break-words"></p></div>
     <div id="ldef" class="rounded-2xl bg-brand text-white shadow p-6 sm:p-8 transition">
       <p class="text-sm opacity-70 mb-2">Definition</p><p id="ldef-t" class="text-xl sm:text-2xl font-medium break-words"></p></div>
     <p id="lstatus" class="text-center text-sm opacity-60 mt-4 min-h-[1.25rem]"></p>
@@ -2349,14 +2421,14 @@ function renderNotes() {
   const notes = deck.notes || [];
   const iconBtn = 'p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition';
   const noteHTML = (n, i) => editingNote === n.id
-    ? `<div class="rounded-2xl bg-white dark:bg-[#16211d] border border-brand dark:border-brand-light p-4">
+    ? `<div class="rounded-2xl bg-white dark:bg-[#141c1a] border border-brand dark:border-brand-light p-4">
         <textarea id="nedit" rows="4" class="${input}" aria-label="Edit note">${esc(n.text)}</textarea>
         <div class="flex justify-end gap-2 mt-3">
           <button data-ncancel class="${btnGhost} !py-2">Cancel</button>
           <button data-nsave="${n.id}" class="${btnPrimary} !py-2">Save note</button>
         </div></div>`
-    : `<div data-note="${i}" class="flex items-start gap-3 rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 transition">
-        <span class="shrink-0 w-7 h-7 rounded-full bg-brand/10 dark:bg-brand-light/15 text-brand dark:text-brand-light text-sm font-bold flex items-center justify-center">${i + 1}</span>
+    : `<div data-note="${i}" class="flex items-start gap-3 rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-4 transition">
+        <span class="shrink-0 w-7 h-7 rounded-full bg-brand/10 dark:bg-brand-light/15 text-brand dark:text-brand-light text-sm font-semibold flex items-center justify-center">${i + 1}</span>
         <p class="flex-1 min-w-0 whitespace-pre-wrap break-words pt-0.5">${esc(n.text)}</p>
         <div class="flex shrink-0">
           ${canSpeak ? `<button data-say="${i}" aria-label="Read this note aloud" title="Read aloud" class="${iconBtn}">${icon.speaker}</button>` : ''}
@@ -2372,13 +2444,13 @@ function renderNotes() {
         <button id="nquiz" class="${btnGhost} !py-2">Quiz</button>
       </div>
     </div>
-    <h1 class="text-3xl font-bold tracking-tight break-words">Notes: ${esc(deck.title)}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight break-words">Notes: ${esc(deck.title)}</h1>
     <p class="opacity-60 mt-1 mb-6">${notes.length} key note${notes.length === 1 ? '' : 's'} for this module</p>
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <button id="naddopen" aria-expanded="${notesAddOpen}" aria-controls="naddpanel" class="${notesAddOpen ? btnGhost : btnPrimary}">${icon.plus} Add</button>
       ${canSpeak && notes.length ? `<button id="nreadall" class="${btnGhost}">${icon.speaker} Read all aloud</button>` : ''}
     </div>
-    ${notesAddOpen ? `<div id="naddpanel" class="rounded-2xl bg-white dark:bg-[#16211d] border border-brand dark:border-brand-light p-4 mb-3">
+    ${notesAddOpen ? `<div id="naddpanel" class="rounded-2xl bg-white dark:bg-[#141c1a] border border-brand dark:border-brand-light p-4 mb-3">
       <div class="flex items-center justify-between gap-3 mb-2">
         <label for="nnew" class="text-sm font-medium">Type a key note</label>
         <button id="naddclose" aria-label="Close" title="Close" class="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -2395,7 +2467,7 @@ function renderNotes() {
     </div>` : ''}
     ${canSpeak ? `<div class="flex items-center gap-2 mb-6 text-sm flex-wrap">${voiceMenuHTML()}</div>` : '<div class="mb-6"></div>'}
     ${notes.length ? `<div id="nlist" class="space-y-3">${notes.map(noteHTML).join('')}</div>`
-      : `<div class="text-center py-14 rounded-2xl border-2 border-dashed border-black/15 dark:border-white/15">
+      : `<div class="text-center px-4 py-14 rounded-2xl border-2 border-dashed border-black/15 dark:border-white/15">
           <p class="text-lg font-medium">No notes yet</p>
           <p class="opacity-60 mt-1">Press <strong>+ Add</strong> to type your key points, or import them from a file or pasted text.</p></div>`}
   </div>`;
@@ -2478,7 +2550,7 @@ function openNotesImport(onDone) {
   wrap.className = 'fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
   const radio = (val, label, on) => `<label class="flex items-center gap-2 py-1.5 cursor-pointer"><input type="radio" name="nmode" value="${val}" ${on ? 'checked' : ''} class="accent-teal-700 w-4 h-4"> ${label}</label>`;
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Import notes" class="w-full sm:max-w-2xl max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Import notes" class="w-full sm:max-w-2xl max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-3">
         <p><strong>Import notes.</strong> <span class="opacity-70">Paste from Word, Google Docs or a text file, or open a .txt / .md file.</span></p>
         <button id="ni-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
@@ -2489,11 +2561,11 @@ function openNotesImport(onDone) {
         <span id="ni-fname" class="text-sm opacity-60"></span>
         <input type="file" id="ni-input" accept=".txt,.md,.markdown,.csv,text/plain,text/markdown" class="hidden">
       </div>
-      <fieldset class="mt-4"><legend class="font-bold mb-1">Split into notes by</legend>
+      <fieldset class="mt-4"><legend class="font-semibold mb-1">Split into notes by</legend>
         ${radio('line', 'Each line is a note', true)}${radio('para', 'Blank line between notes (paragraphs)')}${radio('one', 'Keep everything as one note')}
         <p class="text-xs opacity-60 mt-1">Bullet points and numbering (•, -, 1.) at the start of a line are removed.</p>
       </fieldset>
-      <h3 class="text-lg font-bold mt-5">Preview <span id="ni-count" class="text-sm font-normal opacity-60"></span></h3>
+      <h3 class="text-lg font-semibold mt-5">Preview <span id="ni-count" class="text-sm font-normal opacity-60"></span></h3>
       <div id="ni-preview" class="mt-2 space-y-1.5 text-sm"></div>
       <div class="flex justify-end gap-3 mt-5">
         <button id="ni-cancel" class="${btnGhost}">Cancel</button>
@@ -2508,7 +2580,7 @@ function openNotesImport(onDone) {
     $('#ni-count').textContent = parsed.length + ' note' + (parsed.length === 1 ? '' : 's');
     $('#ni-go').disabled = !parsed.length;
     $('#ni-preview').innerHTML = parsed.length
-      ? parsed.slice(0, 8).map((t, i) => `<div class="flex gap-2 p-2 rounded-lg bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10"><span class="opacity-50 tabular-nums">${i + 1}.</span><span class="line-clamp-2 whitespace-pre-wrap break-words">${esc(t)}</span></div>`).join('')
+      ? parsed.slice(0, 8).map((t, i) => `<div class="flex gap-2 p-2 rounded-lg bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10"><span class="opacity-50 tabular-nums">${i + 1}.</span><span class="line-clamp-2 whitespace-pre-wrap break-words">${esc(t)}</span></div>`).join('')
         + (parsed.length > 8 ? `<p class="opacity-60 pt-1">and ${parsed.length - 8} more</p>` : '')
       : '<p class="opacity-60">Nothing to preview yet.</p>';
   };
@@ -2560,7 +2632,7 @@ function openSearch() {
     + (folders.length && loose.length ? `<option value="-">Decks not in a folder</option>` : '');
   const tab = (m, label) => `<button data-smode="${m}" class="flex-1 px-3 py-1.5 rounded-md text-sm font-medium transition">${label}</button>`;
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Search cards" class="w-full sm:max-w-2xl h-full sm:h-auto sm:max-h-[80vh] flex flex-col sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-4 sm:p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Search cards" class="w-full sm:max-w-2xl h-full sm:h-auto sm:max-h-[80vh] flex flex-col sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-4 sm:p-5 shadow-2xl">
       <div class="flex items-center gap-2">
         <div class="relative flex-1">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 opacity-50 pointer-events-none">${icon.search}</span>
@@ -2604,7 +2676,7 @@ function openSearch() {
     wrap.querySelectorAll('[data-smode]').forEach(b => {
       const on = b.dataset.smode === mode;
       b.setAttribute('aria-pressed', String(on));
-      b.classList.toggle('bg-white', on); b.classList.toggle('dark:bg-[#16211d]', on); b.classList.toggle('shadow', on);
+      b.classList.toggle('bg-white', on); b.classList.toggle('dark:bg-[#141c1a]', on); b.classList.toggle('shadow', on);
       b.classList.toggle('opacity-60', !on);
     });
     selF.style.display = mode === 'folder' ? '' : 'none';
@@ -2624,8 +2696,8 @@ function openSearch() {
       : n ? `${n} card${n === 1 ? '' : 's'} found${n > LIMIT ? ` (showing the first ${LIMIT})` : ''}` : `No cards contain “${inp.value.trim()}”.`;
     const fname = d => { const f = d.folderId && folders.find(x => x.id === d.folderId); return f ? esc(f.name) + ' › ' : ''; };
     $('#s-results').innerHTML = hits.slice(0, LIMIT).map((h, k) => `
-      <button data-hit="${k}" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 hover:border-brand dark:hover:border-brand-light focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light transition">
-        <span class="block font-bold break-words">${mark(h.c.term, needle)}</span>
+      <button data-hit="${k}" class="w-full text-left p-3 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 hover:border-brand dark:hover:border-brand-light focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light transition">
+        <span class="block font-semibold break-words">${mark(h.c.term, needle)}</span>
         <span class="block text-sm opacity-80 break-words line-clamp-3">${mark(h.c.definition, needle)}</span>
         ${mode === 'folder' ? `<span class="block text-xs opacity-50 mt-1 truncate">${fname(h.d)}${esc(h.d.title)} · card ${h.i + 1}</span>` : `<span class="block text-xs opacity-50 mt-1">Card ${h.i + 1}</span>`}
       </button>`).join('');
@@ -2691,63 +2763,63 @@ function renderStudy() {
   const hasImg = studyDeck.cards.some(c => c.image);
   const cimg = `<img data-cimg alt="Card image" draggable="false" class="hidden shrink min-h-0 max-w-full max-h-[55%] object-contain rounded-xl mb-3 pointer-events-none">
     <span data-cmiss class="hidden text-xs opacity-60 mb-3 px-3 py-2 rounded-lg border border-dashed border-current">Picture not on this device yet. ${getSync() ? 'It will appear after Sync finishes.' : 'Turn on Sync (cloud button) or Restore a backup.'}</span>`;
+  const tab = 'inline-flex items-center px-4 min-h-[2.5rem] sm:min-h-[2.25rem] rounded-full text-sm font-medium';
   $app.innerHTML = `
-    <div class="max-w-2xl mx-auto">
-      <div class="flex items-center justify-between gap-2 mb-4 flex-wrap">
-        <button id="back" class="${btnGhost} !py-2">${icon.left} Decks</button>
+    <div class="max-w-[52rem] mx-auto">
+      <div class="flex items-center justify-between gap-2 mb-6 flex-wrap">
+        <button id="back" class="inline-flex items-center gap-1 -ml-1.5 pr-3 min-h-[2.75rem] rounded-lg text-sm font-medium opacity-70 hover:opacity-100 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">${icon.left} Decks</button>
         <div class="flex gap-2 flex-wrap">
-          ${hasImg ? `<button id="imgtoggle" aria-pressed="${studyImg}" class="${btnGhost} !py-2"></button>` : ''}
-          <button id="shuffle" class="${btnGhost} !py-2">${icon.shuffle} Shuffle</button>
-          <button id="quiz" class="${btnGhost} !py-2">Quiz</button>
-          <button id="write" class="${btnGhost} !py-2">${icon.pen} Write</button>
-          <button id="tf" class="${btnGhost} !py-2">${icon.bolt} True or false</button>
-          <button id="match" class="${btnGhost} !py-2">Match</button>
-          ${studyDeck.starredOf || studyDeck.mixIds || studyDeck.due ? '' : `<button id="notes" class="${btnGhost} !py-2">${icon.notes} Notes</button>`}
+          ${hasImg ? `<button id="imgtoggle" aria-pressed="${studyImg}" class="${btnGhost} !px-3 !py-2 text-sm"></button>` : ''}
+          <button id="shuffle" class="${btnGhost} !px-3 !py-2 text-sm">${icon.shuffle} Shuffle</button>
         </div>
       </div>
-      <h1 class="text-xl font-bold truncate">${esc(studyDeck.title)}</h1>
-      <div class="h-1.5 rounded-full bg-black/10 dark:bg-white/10 my-3 overflow-hidden">
-        <div id="bar" class="h-full bg-brand dark:bg-brand-light transition-all duration-300"></div>
+      <h1 class="text-[28px] leading-tight sm:text-4xl font-semibold tracking-tight break-words">${esc(studyDeck.title)}</h1>
+      <div class="flex flex-wrap gap-1.5 mt-5" role="group" aria-label="Ways to study">
+        <span aria-current="page" class="${tab} bg-brand text-white">Flashcards</span>
+        ${[['quiz', 'Quiz'], ['write', 'Write'], ['tf', 'True or false'], ['match', 'Match'], ...(studyDeck.starredOf || studyDeck.mixIds || studyDeck.due ? [] : [['notes', 'Notes']])]
+          .map(([id, l]) => `<button id="${id}" class="${tab} bg-black/5 dark:bg-white/10 hover:bg-brand/10 hover:text-brand dark:hover:bg-brand-light/15 dark:hover:text-brand-light transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">${l}</button>`).join('')}
       </div>
-      <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
-        <p class="text-sm flex items-center gap-2 flex-wrap"><span id="count" class="opacity-60"></span><span id="mstate" class="eff-only px-2 py-0.5 rounded-full text-xs font-semibold"></span></p>
-        <div class="flex items-center gap-2 text-sm"><span class="opacity-60">Show first</span>${firstToggle()}</div>
+      <p class="text-sm flex items-center gap-2 flex-wrap mt-7"><span id="count" class="opacity-60"></span><span id="mstate"></span></p>
+      <div class="h-1.5 rounded-full bg-black/[.07] dark:bg-white/10 mt-2.5 mb-5 overflow-hidden">
+        <div id="bar" class="h-full rounded-full bg-brand dark:bg-brand-light transition-all duration-300"></div>
       </div>
 
       <div id="slide">
         <div class="scene stack">
          <div id="lift" class="lift">
-          <div id="card" role="button" tabindex="0" aria-label="Flip card" class="card relative ${hasImg ? 'h-96 sm:h-[28rem]' : 'h-72 sm:h-80'} cursor-pointer select-none">
-            <div class="face absolute inset-0 rounded-3xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 shadow-lg flex flex-col items-center justify-center p-8 text-center">
+          <div id="card" role="button" tabindex="0" aria-label="Flip card" class="card relative ${hasImg ? 'h-96 sm:h-[28rem]' : 'h-72 sm:h-[22.5rem]'} cursor-pointer select-none">
+            <div class="face absolute inset-0 rounded-3xl border border-black/10 dark:border-white/10 flex flex-col items-center justify-center p-8 text-center">
               <button data-cardstar="front" aria-pressed="false"></button>
-              <span id="front-label" class="text-sm opacity-50 mb-3"></span>${cimg}
-              <p id="front" class="text-2xl sm:text-3xl font-bold break-words max-w-full overflow-auto"></p>
+              <span id="front-label" class="text-sm opacity-60 mb-3"></span>${cimg}
+              <p id="front" class="text-[26px] sm:text-[38px] leading-tight font-semibold tracking-tight break-words max-w-full overflow-auto"></p>
             </div>
-            <div class="face back absolute inset-0 rounded-3xl bg-brand text-white shadow-lg flex flex-col items-center justify-center p-8 text-center">
+            <div class="face back absolute inset-0 rounded-3xl flex flex-col items-center justify-center p-8 text-center">
               <button data-cardstar="back" aria-pressed="false"></button>
-              <span id="back-label" class="text-sm opacity-70 mb-3"></span>${cimg}
-              <p id="back-text" class="text-xl sm:text-2xl font-medium break-words max-w-full overflow-auto"></p>
+              <span id="back-label" class="text-sm opacity-60 mb-3"></span>${cimg}
+              <p id="back-text" class="text-xl sm:text-[22px] leading-normal font-medium break-words max-w-full overflow-auto"></p>
             </div>
           </div>
          </div>
         </div>
       </div>
-      <p class="text-center text-sm opacity-50 mt-7">Click the card or press Space to flip. Use ← → to navigate.
+      <div class="flex justify-center gap-2 sm:gap-3 mt-9">
+        <button id="prev" class="${btnGhost} min-h-[2.75rem]">${icon.left} Previous</button>
+        <button id="flipbtn" class="${btnGhost} min-h-[2.75rem]">Flip</button>
+        <button id="next" class="${btnPrimary} min-h-[2.75rem]">Next ${icon.right}</button>
+      </div>
+      <p class="text-center text-sm opacity-60 mt-4">Click the card or press Space to flip. Use ← → to navigate.
         <button id="keys" class="underline hover:opacity-100">Keyboard shortcuts (?)</button></p>
 
-      ${canSpeak ? `<div class="flex items-center justify-center gap-4 mt-5 flex-wrap">
-        <button id="listen" aria-label="Read aloud" class="${btnGhost} !py-2">${icon.speaker} Listen</button>
-        <button id="autoplay" type="button" role="switch" aria-checked="${autoplay}" class="inline-flex items-center gap-2 text-sm font-medium rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+      <div class="mt-8 pt-6 border-t border-black/10 dark:border-white/10 flex items-center justify-center gap-x-6 gap-y-4 flex-wrap text-sm">
+        <div class="flex items-center gap-2"><span class="opacity-60">Show first</span>${firstToggle()}</div>
+        ${canSpeak ? `<div class="flex items-center gap-2"><button id="listen" aria-label="Read aloud" class="${btnGhost} !py-2">${icon.speaker} Listen</button>
+        <button id="autoplay" type="button" role="switch" aria-checked="${autoplay}" class="inline-flex items-center gap-2 font-medium rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
           <span id="auto-track" class="relative inline-block w-10 h-6 rounded-full transition-colors"><span id="auto-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span></span>
           Autoplay
-        </button>
+        </button></div>
+        <div class="flex items-center gap-2 min-w-0">${voiceMenuHTML()}</div>` : ''}
       </div>
-      <div class="flex items-center justify-center gap-2 mt-2 text-sm flex-wrap">${voiceMenuHTML()}</div>` : ''}
-      <div class="flex justify-center gap-3 mt-6">
-        <button id="prev" class="${btnGhost}">${icon.left} Previous</button>
-        <button id="next" class="${btnPrimary}">Next ${icon.right}</button>
-      </div>
-      <div class="flex justify-center gap-3 mt-3 flex-wrap">
+      <div class="flex justify-center gap-2 sm:gap-3 mt-4 flex-wrap text-sm">
         <button id="google" class="${btnGhost} !py-2">${icon.search} Search Google</button>
         <button id="gtranslate" class="${btnGhost} !py-2" title="Open this side of the card in Google Translate">${icon.translate} Google Translate</button>
       </div>
@@ -2786,7 +2858,7 @@ function renderStudy() {
     $('count').textContent = `Card ${idx + 1} of ${total}` + (studyDeck.starredOf || studyDeck.due ? ` · from ${(ownerOf(c) || {}).title || 'a deleted deck'}` : '');
     const st = mState(c), msEl = $('mstate');
     msEl.textContent = st === 'mastered' ? 'Mastered' : st === 'learning' ? 'Still learning' : 'New';
-    msEl.className = 'eff-only px-2 py-0.5 rounded-full text-xs font-semibold ' + (st === 'mastered' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : st === 'learning' ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-black/5 dark:bg-white/10 opacity-70');
+    msEl.className = 'eff-only px-2 py-0.5 rounded-md text-xs font-semibold ' + (st === 'mastered' ? 'bg-brand/10 text-brand dark:bg-brand-light/15 dark:text-brand-light' : st === 'learning' ? 'bg-amber-400/20 text-amber-700 dark:text-amber-300' : 'bg-black/5 dark:bg-white/10 opacity-70');
     delete card.dataset.logged;
     lift.classList.remove('lifting');
     paintStar(); paintImg();
@@ -2812,6 +2884,7 @@ function renderStudy() {
   };
   $('prev').onclick = () => move(-1);
   $('next').onclick = () => move(1);
+  $('flipbtn').onclick = () => card.click();
   $('back').onclick = () => go('dashboard');
   $('keys').onclick = openShortcuts;
   $('quiz').onclick = () => startQuiz(studyDeck);
@@ -2828,8 +2901,7 @@ function renderStudy() {
       const back = b.dataset.cardstar === 'back';
       b.innerHTML = on ? icon.starFill : icon.star;
       b.className = 'absolute top-3 right-3 p-2 rounded-full transition-colors focus:outline-none focus-visible:ring-2 '
-        + (back ? 'hover:bg-white/15 focus-visible:ring-white ' + (on ? 'text-amber-300' : 'text-white/80')
-                : 'hover:bg-black/5 dark:hover:bg-white/10 focus-visible:ring-brand-light ' + (on ? 'text-amber-500' : 'text-black/45 dark:text-white/60'))
+        + 'hover:bg-black/5 dark:hover:bg-white/10 focus-visible:ring-brand-light ' + (on ? 'text-amber-500' : 'text-black/45 dark:text-white/60')
         + (pop && on ? ' star-pop' : '');
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? 'Unstar this card' : 'Star this card');
@@ -3020,8 +3092,8 @@ function startTimed(deck, seed, side) {
 
 function timedPanelHTML(q) {
   const n = Math.min(15, q.deck.cards.length), side = q.sideDraft || 'term';
-  return `<div class="mt-8 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] p-5">
-    <h2 class="text-lg font-bold">Timed challenge</h2>
+  return `<div class="mt-8 rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] p-5">
+    <h2 class="text-lg font-semibold">Timed challenge</h2>
     <p class="text-sm opacity-70 mt-1">${n} questions generated from a 6-character seed. Anyone with the same deck and seed gets the same questions in the same order.${q.deck.cards.length < 15 ? ` This deck has fewer than 15 cards, so the quiz has ${n} questions.` : ''}</p>
     <p class="text-sm opacity-70 mt-2">The clock counts up from 0:00 and stops on your last answer. Each question is answered once. Scoring: your 1st correct answer in a row is worth 1 point, the 2nd is worth 2, the 3rd is worth 3, and so on. A wrong answer scores 0 and restarts the streak at 1. The best possible score is ${n * (n + 1) / 2}.</p>
     <p class="text-sm font-medium mt-4 mb-1">Each question shows the</p>
@@ -3032,7 +3104,7 @@ function timedPanelHTML(q) {
       <input id="seed" maxlength="6" autocomplete="off" spellcheck="false" placeholder="SEED" aria-label="Seed" class="${input} !w-32 font-mono uppercase tracking-widest" value="${esc(q.seedDraft || '')}">
       <button id="randseed" class="${btnGhost} !py-2.5">Random</button>
     </div>
-    <p class="text-xs opacity-60 mt-3">Deck check: <span class="font-mono font-bold">${fmtPrint(deckPrint(q.deck))}</span> · Engine v${QUIZ_ENGINE}. Both people must see the same deck check and engine version. If the deck check differs, sync first. If the engine differs, refresh the page to load the newest file.</p>
+    <p class="text-xs opacity-60 mt-3">Deck check: <span class="font-mono font-semibold">${fmtPrint(deckPrint(q.deck))}</span> · Engine v${QUIZ_ENGINE}. Both people must see the same deck check and engine version. If the deck check differs, sync first. If the engine differs, refresh the page to load the newest file.</p>
     <p id="seed-err" class="text-sm text-red-600 dark:text-red-400 mt-2 min-h-[1.25rem]"></p>
     <button id="startseed" class="${btnPrimary}">Start timed quiz</button>
   </div>`;
@@ -3084,13 +3156,13 @@ function renderMixPick() {
   q.picked = q.picked.filter(id => list.some(d => d.id === id));
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
     <div class="mb-4"><button data-qback class="${btnGhost} !py-2">${icon.left} Decks</button></div>
-    <h1 class="text-3xl font-bold tracking-tight break-words">Mixed quiz${folder ? ': ' + esc(folder.name) : ''}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight break-words">Mixed quiz${folder ? ': ' + esc(folder.name) : ''}</h1>
     <p class="opacity-60 mt-1 mb-5">Choose the decks to mix. Questions are drawn from all of them together.</p>
     <div class="flex flex-wrap items-center gap-2 mb-3">
       <button id="mixall" class="${btnGhost} !py-1.5">Select all</button>
       <button id="mixnone" class="${btnGhost} !py-1.5">Clear</button>
     </div>
-    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
+    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
       <input type="checkbox" data-mixdeck="${d.id}" ${q.picked.includes(d.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
       <span class="min-w-0 flex-1"><span class="block font-medium truncate">${esc(d.title)}</span>
       <span class="block text-sm opacity-60">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></span></label>`).join('')}</div>
@@ -3147,7 +3219,7 @@ function renderQuiz() {
   if (q.stage === 'setup') {
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <h1 class="text-3xl font-bold tracking-tight break-words">Quiz: ${esc(q.deck.title)}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight break-words">Quiz: ${esc(q.deck.title)}</h1>
       <p class="opacity-60 mt-1 mb-6">Multiple choice · ${total} terms ${q.deck.mixIds ? 'from ' + q.deck.mixIds.length + ' mixed decks' : 'in this deck'}</p>
       <p class="font-medium mb-2">Each question shows the</p>${firstToggle()}
       <p class="font-medium mt-6 mb-2">When I get one wrong</p>${wrongToggle()}
@@ -3190,10 +3262,10 @@ function renderQuiz() {
     };
     const optCls = (o, k) => {
       const st = optState(k);
-      let cls = 'border-black/15 dark:border-white/15 bg-white dark:bg-[#16211d] hover:border-brand dark:hover:border-brand-light';
+      let cls = 'border-black/15 dark:border-white/15 bg-white dark:bg-[#141c1a] hover:border-brand dark:hover:border-brand-light';
       if (st.tried) cls = 'border-red-500 bg-red-500/15 opacity-70';                       // an answer already tried
       else if (over) cls = o === cur.answer ? green : 'border-black/10 dark:border-white/10 opacity-60';
-      else if (st.tipped) cls = 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] opacity-40 line-through';   // ruled out by a tip
+      else if (st.tipped) cls = 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] opacity-40 line-through';   // ruled out by a tip
       else if (st.crossed) cls += ' opacity-50 line-through';                              // crossed out by the player
       return optBase + cls;
     };
@@ -3227,10 +3299,10 @@ function renderQuiz() {
       : shown ? `<p class="font-medium">The right answer is highlighted.${q.timed ? ' No points, and your streak restarts.' : ''}</p>${nextBtn}`
       : q.tried.length ? `<p class="font-medium">Not quite. Try again.</p><button id="reveal" class="${btnGhost} !py-2">Show answer</button>` : '';
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
-      <div class="flex items-center justify-between mb-4">${back}<span class="text-sm opacity-70">${q.timed ? `<span id="qtimer" class="font-bold tabular-nums mr-3">${fmtTime(elapsedSec(q))}</span>` : ''}Score ${q.score}${q.timed ? ' · Streak ' + q.streak : ''}</span></div>
+      <div class="flex items-center justify-between mb-4">${back}<span class="text-sm opacity-70">${q.timed ? `<span id="qtimer" class="font-semibold tabular-nums mr-3">${fmtTime(elapsedSec(q))}</span>` : ''}Score ${q.score}${q.timed ? ' · Streak ' + q.streak : ''}</span></div>
       <div class="h-1.5 rounded-full bg-black/10 dark:bg-white/10 mb-3 overflow-hidden"><div class="h-full bg-brand dark:bg-brand-light transition-all duration-300" style="width:${(q.i + (over ? 1 : 0)) / q.qs.length * 100}%"></div></div>
       <p class="text-sm opacity-60 mb-3">Question ${q.i + 1} of ${q.qs.length}${q.timed ? ` · Quiz ID <span class="font-mono">${q.qid}</span>` : ''}</p>
-      <div class="rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 shadow p-6 sm:p-8 mb-5">
+      <div class="rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 shadow p-6 sm:p-8 mb-5">
         <div class="flex items-start justify-between gap-3 mb-2">
           <p class="text-sm opacity-50 pt-1">${sideName(q.side)}</p>
           <div class="flex items-center gap-2 shrink-0">
@@ -3238,7 +3310,7 @@ function renderQuiz() {
             ${q.timed ? '' : `<a id="qsearch" href="https://www.google.com/search?q=${encodeURIComponent(cur.prompt)}" target="_blank" rel="noopener noreferrer" class="${btnGhost} !py-1.5 !px-3 text-sm" title="Search this question on Google">${icon.search} Google</a>`}
           </div>
         </div>
-        <p class="text-2xl font-bold break-words">${esc(cur.prompt)}</p>
+        <p class="text-2xl font-semibold break-words">${esc(cur.prompt)}</p>
         ${qImg ? `<button id="qimg" aria-pressed="${aid.img}" aria-controls="qimgbox" class="${btnGhost} !py-1.5 !px-3 text-sm mt-4">${icon.image} <span>${aid.img ? 'Hide image' : 'Show image'}</span></button>
         <div id="qimgbox" class="${aid.img ? '' : 'hidden'} mt-4">${imgSrc(qImg)
           ? `<img src="${imgSrc(qImg)}" alt="Card image" draggable="false" class="max-h-80 max-w-full mx-auto rounded-xl object-contain">`
@@ -3319,16 +3391,16 @@ function renderQuiz() {
   const pct = Math.round(q.score / q.qs.length * 100);
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
     <div class="mb-4">${back}</div>
-    <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8">
+    <div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-8">
       <p class="opacity-60">Quiz complete</p>
-      <p class="text-6xl font-bold my-2 text-brand dark:text-brand-light">${q.timed ? q.score + ' pts' : pct + '%'}</p>
+      <p class="text-6xl font-semibold my-2 text-brand dark:text-brand-light">${q.timed ? q.score + ' pts' : pct + '%'}</p>
       <p class="text-lg">${q.timed ? q.correct : q.score} of ${q.qs.length} correct${q.timed ? ` · best possible ${q.qs.length * (q.qs.length + 1) / 2} pts` : ''}</p>
       ${q.timed ? `<p class="text-lg font-medium mt-3">Time taken: ${fmtTime(q.elapsed)}</p>
-      <p class="text-sm opacity-70">Seed <span class="font-mono font-bold">${q.seed}</span> · Questions show ${sideName(q.side).toLowerCase()} · Deck check <span class="font-mono">${fmtPrint(q.print)}</span> · Quiz ID <span class="font-mono">${q.qid}</span> · Engine v${QUIZ_ENGINE}</p>` : ''}
+      <p class="text-sm opacity-70">Seed <span class="font-mono font-semibold">${q.seed}</span> · Questions show ${sideName(q.side).toLowerCase()} · Deck check <span class="font-mono">${fmtPrint(q.print)}</span> · Quiz ID <span class="font-mono">${q.qid}</span> · Engine v${QUIZ_ENGINE}</p>` : ''}
     </div>
-    ${q.wrong.length ? `<h2 class="text-lg font-bold mt-6 mb-2">Review missed</h2>
+    ${q.wrong.length ? `<h2 class="text-lg font-semibold mt-6 mb-2">Review missed</h2>
       ${autoStar && q.wrong.some(w => w.card) ? `<p class="text-sm opacity-70 -mt-1 mb-2">Missed cards were starred automatically.</p>` : ''}
-      <div class="space-y-2">${q.wrong.map((w, k) => `<div class="flex items-start gap-3 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10"><div class="flex-1 min-w-0"><p class="font-medium break-words">${esc(w.prompt)}</p><p class="text-sm text-emerald-700 dark:text-emerald-400 break-words">${esc(w.answer)}</p></div>${w.card ? `<button data-wstar="${k}"></button>` : ''}</div>`).join('')}</div>` : ''}
+      <div class="space-y-2">${q.wrong.map((w, k) => `<div class="flex items-start gap-3 p-3 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10"><div class="flex-1 min-w-0"><p class="font-medium break-words">${esc(w.prompt)}</p><p class="text-sm text-emerald-700 dark:text-emerald-400 break-words">${esc(w.answer)}</p></div>${w.card ? `<button data-wstar="${k}"></button>` : ''}</div>`).join('')}</div>` : ''}
     <div class="flex flex-wrap gap-3 mt-6">
       ${q.wrong.length ? `<button id="retry" class="${btnPrimary}">Retry missed</button>` : ''}
       <button id="retake" class="${q.wrong.length ? btnGhost : btnPrimary}">New quiz</button>
@@ -3404,8 +3476,8 @@ function renderMatch() {
     const n = Math.min(MATCH_PAIRS, matchCards(freshDeck(m.deck)).length);
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8 sm:p-10">
-        <h1 class="text-3xl font-bold tracking-tight break-words">Match: ${esc(m.deck.title)}</h1>
+      <div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-8 sm:p-10">
+        <h1 class="text-3xl font-semibold tracking-tight break-words">Match: ${esc(m.deck.title)}</h1>
         <p class="opacity-70 mt-3">Match each term with its definition as fast as you can. Click a tile, then its partner.
           A wrong pair adds ${MATCH_PENALTY / 1000} seconds to your time.</p>
         <p class="text-sm opacity-60 mt-3">${n} pairs · ${best ? 'Best time ' + fmtSec(best) + ' s' : 'No best time yet'}</p>
@@ -3419,10 +3491,10 @@ function renderMatch() {
   if (m.stage === 'done') {
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8 sm:p-10">
+      <div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-8 sm:p-10">
         <p class="opacity-60">All matched!</p>
-        <p class="text-6xl font-bold my-2 text-brand dark:text-brand-light tabular-nums">${fmtSec(m.time)}<span class="text-3xl"> s</span></p>
-        ${m.perfect ? '<p class="text-lg font-bold text-amber-500">Perfect game! No mistakes, under 10 seconds.</p>' : ''}
+        <p class="text-6xl font-semibold my-2 text-brand dark:text-brand-light tabular-nums">${fmtSec(m.time)}<span class="text-3xl"> s</span></p>
+        ${m.perfect ? '<p class="text-lg font-semibold text-amber-500">Perfect game! No mistakes, under 10 seconds.</p>' : ''}
         <p class="text-lg font-medium">${m.newBest ? 'New best time!' : 'Best time: ' + fmtSec(best) + ' s'}</p>
         ${m.penalty ? `<p class="text-sm opacity-60 mt-1">Includes ${fmtSec(m.penalty)} s of penalties for wrong pairs.</p>` : ''}
         <div class="flex flex-wrap justify-center gap-3 mt-6">
@@ -3443,10 +3515,10 @@ function renderMatch() {
   // Playing
   const size = t => t.length <= 30 ? 'text-lg sm:text-2xl' : t.length <= 90 ? 'text-base sm:text-xl' : 'text-sm sm:text-lg';
   $app.innerHTML = `<div class="max-w-4xl mx-auto pb-24">
-    <div class="sticky top-16 z-[5] -mx-4 px-4 py-3 mb-4 grid grid-cols-3 items-center bg-[#f2f6f4]/90 dark:bg-[#0d1512]/90 backdrop-blur">
+    <div class="sticky top-16 z-[5] -mx-4 px-4 py-3 mb-4 grid grid-cols-3 items-center bg-white/90 dark:bg-[#0b1110]/90 backdrop-blur">
       <div>${back}</div>
       <div class="relative text-center">
-        <span id="mtimer" class="text-2xl font-bold tabular-nums" aria-label="Seconds elapsed">${fmtSec(performance.now() - m.startedAt + m.penalty)}</span>
+        <span id="mtimer" class="text-2xl font-semibold tabular-nums" aria-label="Seconds elapsed">${fmtSec(performance.now() - m.startedAt + m.penalty)}</span>
         <span id="mpen-slot"></span>
       </div>
       <div></div>
@@ -3454,7 +3526,7 @@ function renderMatch() {
     <div class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4">
       ${m.tiles.map((t, k) => `<button data-tile="${k}"><span class="line-clamp-5 break-words">${esc(t.text)}</span></button>`).join('')}
     </div>
-    <div id="mfull" role="status" aria-live="polite" class="fixed inset-x-0 bottom-0 z-20 px-4 py-4 bg-white/95 dark:bg-[#16211d]/95 backdrop-blur border-t border-black/10 dark:border-white/10 shadow-[0_-8px_24px_-12px_rgb(0_0_0/.25)] transition-all duration-200 translate-y-full opacity-0 pointer-events-none">
+    <div id="mfull" role="status" aria-live="polite" class="fixed inset-x-0 bottom-0 z-20 px-4 py-4 bg-white/95 dark:bg-[#141c1a]/95 backdrop-blur border-t border-black/10 dark:border-white/10 shadow-[0_-8px_24px_-12px_rgb(0_0_0/.25)] transition-all duration-200 translate-y-full opacity-0 pointer-events-none">
       <p id="mfull-t" class="max-w-4xl mx-auto text-center text-base sm:text-lg break-words"></p>
     </div>
   </div>`;
@@ -3475,7 +3547,7 @@ function renderMatch() {
   });
   const paint = k => {
     const t = m.tiles[k], b = el(k);
-    let state = 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] hover:border-brand/60 dark:hover:border-brand-light/60 hover:-translate-y-0.5';
+    let state = 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] hover:border-brand/60 dark:hover:border-brand-light/60 hover:-translate-y-0.5';
     if (t.state === 'right') state = 'border-emerald-500 bg-emerald-500/15';
     else if (t.state === 'wrong') state = 'border-red-500 bg-red-500/10';
     else if (m.sel === k) state = 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10 ring-2 ring-brand/30 dark:ring-brand-light/30';
@@ -3488,7 +3560,7 @@ function renderMatch() {
 
   const showPenalty = () => {
     const slot = document.getElementById('mpen-slot');
-    if (slot) slot.innerHTML = `<span class="mpen absolute left-1/2 top-full text-sm font-bold text-red-600 dark:text-red-400 pointer-events-none">+${fmtSec(MATCH_PENALTY)} s</span>`;
+    if (slot) slot.innerHTML = `<span class="mpen absolute left-1/2 top-full text-sm font-semibold text-red-600 dark:text-red-400 pointer-events-none">+${fmtSec(MATCH_PENALTY)} s</span>`;
   };
   const finish = () => {
     m.time = performance.now() - m.startedAt + m.penalty;
@@ -3708,16 +3780,16 @@ function renderGames() {
   g.bankIds = g.bankIds.filter(id => banks.some(b => b.id === id));
   const bankQs = () => msBankFromQB(msMergeSets(g.bankIds));
   g.picked = g.picked.filter(id => list.some(d => d.id === id));
-  const choice = (attr, val, cur, title, sub, img = '') => `<button ${attr}="${val}" aria-pressed="${cur === val}" class="text-left p-4 rounded-xl border-2 transition ${img ? 'flex items-start gap-3 ' : ''}${cur === val ? 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10' : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] hover:border-brand/60'}">
-      ${img}<span class="block min-w-0"><span class="block font-bold">${title}</span><span class="block text-sm opacity-70 mt-1">${sub}</span></span></button>`;
+  const choice = (attr, val, cur, title, sub, img = '') => `<button ${attr}="${val}" aria-pressed="${cur === val}" class="text-left p-4 rounded-xl border-2 transition ${img ? 'flex items-start gap-3 ' : ''}${cur === val ? 'border-brand dark:border-brand-light bg-brand/10 dark:bg-brand-light/10' : 'border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] hover:border-brand/60'}">
+      ${img}<span class="block min-w-0"><span class="block font-semibold">${title}</span><span class="block text-sm opacity-70 mt-1">${sub}</span></span></button>`;
   const gameIcon = (k, extra = '') => GAME_ICONS[k] ? `<img src="${GAME_ICONS[k]}" alt="" width="44" height="44" class="w-11 h-11 shrink-0 ${extra}">`
     : `<span aria-hidden="true" class="w-11 h-11 shrink-0 grid place-items-center rounded-xl bg-brand/10 dark:bg-brand-light/10 text-brand dark:text-brand-light">${k === 'write' ? icon.pen.replace('w-5 h-5', 'w-7 h-7') : icon.bolt.replace('w-5 h-5', 'w-7 h-7')}</span>`;
   const b3 = MS_BOARDS[g.dim === '3d' ? g.shape : 'board'];   // the Minesweeper board these settings give
   const cardOnly = ['match', 'write', 'tf'].includes(g.game);   // games that use the cards themselves (no question bank)
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
-    <div class="sticky top-16 z-[5] -mx-4 px-4 py-2 mb-2 flex items-center justify-between gap-3 bg-[#f2f6f4]/90 dark:bg-[#0d1512]/90 backdrop-blur"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button>
+    <div class="sticky top-16 z-[5] -mx-4 px-4 py-2 mb-2 flex items-center justify-between gap-3 bg-white/90 dark:bg-[#0b1110]/90 backdrop-blur"><button data-gback class="${btnGhost} !py-2">${icon.left} Decks</button>
       <button id="ggo-top" class="${btnPrimary} !py-2 disabled:opacity-40 disabled:pointer-events-none">${icon.play} Start</button></div>
-    <h1 class="text-3xl font-bold tracking-tight break-words">Games${folder ? ': ' + esc(folder.name) : ''}</h1>
+    <h1 class="text-3xl font-semibold tracking-tight break-words">Games${folder ? ': ' + esc(folder.name) : ''}</h1>
     <p class="opacity-60 mt-1 mb-5">Pick a game and the decks to play with.</p>
     <p class="font-medium mb-2">Game</p>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3759,7 +3831,7 @@ function renderGames() {
     ${g.src === 'bank' ? `<div class="mt-3 space-y-2">
       ${banks.length ? `<div class="flex flex-wrap items-center gap-2"><p class="text-sm font-medium mr-auto">Question sets to use</p>
         <button id="gball" class="${btnGhost} !py-1.5">Select all</button><button id="gbnone" class="${btnGhost} !py-1.5">Clear</button></div>` : ''}
-      ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${g.bankIds.includes(b.id) ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#16211d]">
+      ${banks.map(b => `<div class="flex items-center gap-3 p-3 rounded-xl border-2 ${g.bankIds.includes(b.id) ? 'border-brand dark:border-brand-light' : 'border-black/10 dark:border-white/10'} bg-white dark:bg-[#141c1a]">
         <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer"><input type="checkbox" data-gbank="${b.id}" ${g.bankIds.includes(b.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
         <span class="min-w-0"><span class="block font-medium truncate">${esc(b.name)}</span><span class="block text-sm opacity-60">${b.qs.length} question${b.qs.length === 1 ? '' : 's'} · added ${fmtDate(b.added)}</span></span></label>
         <button data-gbren="${b.id}" aria-label="Rename question set" title="Rename" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition">${icon.edit}</button>
@@ -3771,7 +3843,7 @@ function renderGames() {
       </div>
       <details class="text-sm rounded-xl bg-black/5 dark:bg-white/5 p-3"><summary class="cursor-pointer font-medium">File format</summary>
         <p class="mt-2 opacity-80">Each file becomes one question set. A .txt file has one question per block and a blank line between questions. The first line is the question, then the choices. Put * in front of the right answer:</p>
-        <pre class="mt-2 p-2 rounded-lg bg-white dark:bg-[#16211d] overflow-auto text-xs">What is the powerhouse of the cell?
+        <pre class="mt-2 p-2 rounded-lg bg-white dark:bg-[#141c1a] overflow-auto text-xs">What is the powerhouse of the cell?
 *Mitochondria
 Nucleus
 Ribosome
@@ -3789,7 +3861,7 @@ Nitrogen</pre>
       <button id="gall" class="${btnGhost} !py-1.5">Select all</button>
       <button id="gnone" class="${btnGhost} !py-1.5">Clear</button>
     </div>
-    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#16211d] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
+    <div class="space-y-2">${list.map(d => `<label class="flex items-center gap-3 p-4 rounded-xl border-2 border-black/10 dark:border-white/10 bg-white dark:bg-[#141c1a] cursor-pointer hover:border-brand dark:hover:border-brand-light transition">
       <input type="checkbox" data-gdeck="${d.id}" ${g.picked.includes(d.id) ? 'checked' : ''} class="w-5 h-5 accent-teal-700">
       <span class="min-w-0 flex-1"><span class="block font-medium truncate">${esc(d.title)}</span>
       <span class="block text-sm opacity-60">${d.cards.length} card${d.cards.length === 1 ? '' : 's'}</span></span></label>`).join('')}</div></div>
@@ -3996,17 +4068,17 @@ function msAsk({ title, sub, after = () => ({}) }) {
     wrap.id = 'msq';
     wrap.className = 'fixed inset-0 z-[60] bg-black/55 flex items-end sm:items-center justify-center sm:p-4';
     wrap.innerHTML = `
-      <div role="dialog" aria-modal="true" aria-labelledby="msq-t" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="msq-t" class="w-full sm:max-w-lg max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
         <div class="flex items-start justify-between gap-3">
-          <h2 id="msq-t" class="text-lg font-bold">${esc(title)}</h2>
+          <h2 id="msq-t" class="text-lg font-semibold">${esc(title)}</h2>
           ${g.mode !== 'normal' ? `<span class="shrink-0 text-lg" aria-label="${g.hearts} hearts left">${msHeartsHTML(g)}</span>` : ''}
         </div>
         ${sub ? `<p class="text-sm opacity-70 mt-1">${esc(sub)}</p>` : ''}
-        <div class="rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-4 mt-4">
+        <div class="rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-4 mt-4">
           <p class="text-xs opacity-50 mb-1">${g.bankIds ? 'Question' : sideName(first)}</p>
-          <p class="text-xl font-bold break-words">${esc(q.prompt)}</p>
+          <p class="text-xl font-semibold break-words">${esc(q.prompt)}</p>
         </div>
-        <div class="space-y-2 mt-4">${q.options.map((o, k) => `<button data-msopt="${k}" class="w-full text-left px-4 py-3 rounded-xl border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#16211d] hover:border-brand dark:hover:border-brand-light transition break-words"><span class="opacity-50 mr-2">${k + 1}</span>${esc(o)}</button>`).join('')}</div>
+        <div class="space-y-2 mt-4">${q.options.map((o, k) => `<button data-msopt="${k}" class="w-full text-left px-4 py-3 rounded-xl border-2 border-black/15 dark:border-white/15 bg-white dark:bg-[#141c1a] hover:border-brand dark:hover:border-brand-light transition break-words"><span class="opacity-50 mr-2">${k + 1}</span>${esc(o)}</button>`).join('')}</div>
         <p id="msq-r" class="font-medium mt-4 min-h-[1.5rem]" role="status"></p>
         <div id="msq-n" class="hidden flex justify-end mt-3"><button id="msq-go" class="${btnPrimary}"></button></div>
       </div>`;
@@ -4210,7 +4282,7 @@ function msPaint() {
   if (g.dim === '3d') G3.sync(g);
   else g.cells.forEach((c, i) => {
     const b = board.children[i], v = msCellView(g, c);
-    const cls = 'mscell aspect-square flex items-center justify-center rounded-[3px] sm:rounded-md font-bold leading-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ' + v.cls + (g.target === i ? ' ring-2 ring-brand dark:ring-brand-light' : '');
+    const cls = 'mscell aspect-square flex items-center justify-center rounded-[3px] sm:rounded-md font-semibold leading-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ' + v.cls + (g.target === i ? ' ring-2 ring-brand dark:ring-brand-light' : '');
     if (b.className !== cls) b.className = cls;
     if (b.textContent !== String(v.t)) b.textContent = v.t;
     b.setAttribute('aria-label', `Row ${Math.floor(i / MS_N) + 1}, column ${i % MS_N + 1}: ${v.label}`);
@@ -4237,12 +4309,12 @@ function renderMines() {
       <span class="text-sm font-medium opacity-70">${hard ? 'Hardcore' : 'Normal'}</span>
     </div>
     <div class="flex items-center justify-between gap-3 mb-3 px-1">
-      <span id="msleft" class="font-bold tabular-nums" title="${hard ? 'Flags used' : 'Mines left to find'}"></span>
-      <span id="mstime" class="text-2xl font-bold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
+      <span id="msleft" class="font-semibold tabular-nums" title="${hard ? 'Flags used' : 'Mines left to find'}"></span>
+      <span id="mstime" class="text-2xl font-semibold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
       ${hard ? `<span id="mshearts" class="text-lg" aria-label="Hearts left"></span>` : '<span class="w-10"></span>'}
     </div>
-    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 mb-4">
-        <p class="text-2xl font-bold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 You cleared the board!' : '💥 Game over'}</p>
+    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-5 mb-4">
+        <p class="text-2xl font-semibold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 You cleared the board!' : '💥 Game over'}</p>
         <p class="opacity-70 mt-1">Time ${fmtMS(msElapsed(g))}${hard ? ` · ${g.hearts} heart${g.hearts === 1 ? '' : 's'} left` : ''}</p>
         <div class="flex flex-wrap justify-center gap-3 mt-4">
           <button id="msagain" class="${btnPrimary}">Play again</button>
@@ -4449,12 +4521,12 @@ function renderHanoi() {
       <span class="text-sm font-medium opacity-70"><span class="hidden sm:inline">Tower of Hanoi · </span>${HN_MODE[g.mode]}</span>
     </div>
     <div class="flex items-center justify-between gap-3 mb-3 px-1">
-      <span id="hnsteps" class="font-bold tabular-nums" title="Moves made (best possible: ${best})"></span>
-      <span id="mstime" class="text-2xl font-bold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
+      <span id="hnsteps" class="font-semibold tabular-nums" title="Moves made (best possible: ${best})"></span>
+      <span id="mstime" class="text-2xl font-semibold tabular-nums" aria-label="Time used">${fmtMS(msElapsed(g))}</span>
       ${hard ? `<span id="mshearts" class="text-base sm:text-lg" aria-label="Hearts left"></span>` : '<span class="w-16"></span>'}
     </div>
-    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 mb-4">
-        <p class="text-2xl font-bold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 Tower complete!' : '💥 Game over'}</p>
+    ${over ? `<div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-5 mb-4">
+        <p class="text-2xl font-semibold ${g.stage === 'won' ? 'text-brand dark:text-brand-light' : 'text-red-600 dark:text-red-400'}">${g.stage === 'won' ? '🎉 Tower complete!' : '💥 Game over'}</p>
         <p class="opacity-70 mt-1">${g.steps} step${g.steps === 1 ? '' : 's'} (best possible ${best}) · Time ${fmtMS(msElapsed(g))}${hard ? ` · ${g.hearts} heart${g.hearts === 1 ? '' : 's'} left` : ''}</p>
         <div class="flex flex-wrap justify-center gap-3 mt-4">
           <button id="msagain" class="${btnPrimary}">Play again</button>
@@ -4690,13 +4762,13 @@ const G3 = (() => {
       const x = pic.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1024, 512); x.lineJoin = x.lineCap = 'round'; x.textAlign = 'center';
       for (let i = 1; i <= ASK; i++) {
         x.save(); x.translate(i % 8 * 128 + 64, (i >> 3) * 128 + 64); const s = i === ASK ? '?' : String(i);
-        if (i < FLAG || i === ASK) { const big = s.length < 2, b = big ? 33 : 27; x.font = `700 ${big ? 92 : 76}px Figtree,system-ui,sans-serif`; x.strokeStyle = '#0f0'; x.lineWidth = 15; x.strokeText(s, 0, b); x.fillStyle = '#ff0'; x.fillText(s, 0, b); }
+        if (i < FLAG || i === ASK) { const big = s.length < 2, b = big ? 33 : 27; x.font = `700 ${big ? 92 : 76}px Inter,system-ui,sans-serif`; x.strokeStyle = '#0f0'; x.lineWidth = 15; x.strokeText(s, 0, b); x.fillStyle = '#ff0'; x.fillText(s, 0, b); }
         else { x.strokeStyle = x.fillStyle = '#ff0'; x.beginPath(); if (i === FLAG) { x.lineWidth = 9; x.moveTo(-20, 36); x.lineTo(-20, -34); x.lineTo(28, -14); x.lineTo(-20, 8); x.stroke(); x.fill(); } else { x.lineWidth = 13; x.moveTo(-26, -26); x.lineTo(26, 26); x.moveTo(26, -26); x.lineTo(-26, 26); x.stroke(); } }
         x.restore();
       }
       picTex.needsUpdate = true;
     };
-    drawPic(); if (document.fonts && document.fonts.load) document.fonts.load('700 92px Figtree', '0123456789?').then(() => { drawPic(); wake(200); }).catch(() => {});
+    drawPic(); if (document.fonts && document.fonts.load) document.fonts.load('700 92px Inter', '0123456789?').then(() => { drawPic(); wake(200); }).catch(() => {});
     const geo = new T.PlaneGeometry(1, 1), glyph = new T.InstancedBufferAttribute(new Float32Array(CARDS), 1), ink = new T.InstancedBufferAttribute(new Float32Array(CARDS * 4), 4);
     geo.setAttribute('glyph', glyph); geo.setAttribute('ink', ink);
     const cards = inst(geo, new T.ShaderMaterial({
@@ -4872,8 +4944,8 @@ const G3 = (() => {
     let ring = gamePrefs().ring ?? size.w < 560, spots = [], parts = [], poles = [], names = [], rings = [], cols = [], dragPos = null, near = -1, bad = null, burstAt = 0;
     const add = (geo, mat) => { const m = new T.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; body.add(m); return m; };
     const mBase = glaze(), mPeg = glaze({ roughness: .34 }), blue = () => lin(P.near);
-    const labels = ['Pole 1', 'Pole 2', 'Goal'].map(t => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const tex = new T.CanvasTexture(c); tex.anisotropy = 8; const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 80); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 58px Figtree,system-ui,sans-serif'; x.fillText(t, 128, 60); tex.needsUpdate = true; }; draw(); return { tex, draw }; });
-    if (document.fonts && document.fonts.load) document.fonts.load('700 58px Figtree').then(() => { labels.forEach(l => l.draw()); wake(200); }).catch(() => {});
+    const labels = ['Pole 1', 'Pole 2', 'Goal'].map(t => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const tex = new T.CanvasTexture(c); tex.anisotropy = 8; const draw = () => { const x = c.getContext('2d'); x.clearRect(0, 0, 256, 80); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = '700 58px Inter,system-ui,sans-serif'; x.fillText(t, 128, 60); tex.needsUpdate = true; }; draw(); return { tex, draw }; });
+    if (document.fonts && document.fonts.load) document.fonts.load('700 58px Inter').then(() => { labels.forEach(l => l.draw()); wake(200); }).catch(() => {});
     const disks = [null, ...Array.from({ length: n }, (_, k) => ({ d: k + 1, m: add(puck(PR + .035, .52 + (RMAX - .52) * k / (n - 1), H3 * .985, .12), glaze({ color: lin(HN_COLORS[k]), roughness: .34, clearcoat: .8 })), p: new T.Vector3(), segs: [], key: '', jig: 0, glow: 0, size: 1, done: null }))];
     const slot = (p, l) => new T.Vector3(spots[p][0], l * H3, spots[p][1]);
     const EASE = { out: t => 1 - (1 - t) ** 3, io: t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, drop: t => t < .82 ? (t / .82) ** 2 : 1 - .035 * Math.sin((t - .82) / .18 * Math.PI) };
@@ -5425,11 +5497,11 @@ function greetingFor(t = greetDate()) {
 }
 function greetingInner() {
   const g = greetingFor();
-  const body = `<span class="egg-ico shrink-0 text-brand dark:text-brand-light">${greetIcons[g.icon]}</span>
-    <span class="block min-w-0"><span class="block text-lg sm:text-xl font-bold tracking-tight leading-snug">${g.title}</span><span class="block text-sm opacity-70">${g.sub}</span></span>`;
+  const body = `<span class="egg-ico shrink-0">${greetIcons[g.icon]}</span>
+    <span class="block min-w-0"><span class="block text-lg sm:text-[22px] font-semibold tracking-tight leading-snug">${g.title}</span><span class="block text-sm opacity-70">${g.sub}</span></span>`;
   return eggsToday().length ? `<button id="eggbtn" class="egg-hi flex items-center gap-4 min-w-0" aria-expanded="false" aria-controls="eggslot">${body}</button>` : body;
 }
-const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="rounded-2xl bg-brand/10 dark:bg-brand-light/10 border border-brand/20 dark:border-brand-light/20 mb-4"><div class="flex items-center gap-4 px-5 py-4"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></div><div id="eggslot"></div></section>`;
+const greetingHTML = () => `<section id="greeting" aria-label="Greeting" class="rounded-2xl mb-6"><div class="sky" aria-hidden="true"><svg viewBox="0 0 800 120" preserveAspectRatio="xMaxYMax slice"><g fill="#fff"><path opacity=".55" d="M500 120c0-22 20-34 40-30 8-24 44-30 60-10 20-14 48-4 50 18 18-4 34 6 34 22z"/><path opacity=".4" d="M650 120c2-16 18-24 32-20 8-20 38-22 50-6 18-8 40 2 42 18 10 0 18 4 20 8z"/><path opacity=".3" d="M120 120c2-14 16-20 28-16 8-16 32-18 42-4 16-6 32 4 34 20z"/></g></svg></div><div class="relative flex items-center gap-4 px-5 sm:px-6 py-6"><div id="greettext" class="flex items-center gap-4 min-w-0 flex-1">${greetingInner()}</div><div id="weather" class="shrink-0">${weatherInner()}</div></div><div id="eggslot" class="relative"></div></section>`;
 // Keep it right when the page stays open into the evening or past midnight
 let greetShown = '';
 function refreshGreeting() {
@@ -5662,7 +5734,7 @@ function fireworks(s, { base, top = 30, pairs = FW_PAIRS, kinds = ['peony', 'peo
   // Sparks that fly out, hold as glowing text (or a leaf), then rain down
   function write(text, x, y, maxW, path, colors = [C.gold, C.gold, C.white, C.amber]) {
     const c = document.createElement('canvas'), q = c.getContext('2d', { willReadFrequently: true });
-    let px = 150; const font = () => `700 ${px}px Figtree, system-ui, sans-serif`;
+    let px = 150; const font = () => `700 ${px}px Inter, system-ui, sans-serif`;
     q.font = font(); px = Math.min(150, px * maxW / q.measureText(text).width);
     c.width = Math.ceil(maxW + 20); c.height = Math.ceil(px * 1.2);
     if (path) { c.height = c.width; px = 190; q.translate(c.width / 2, c.height / 2); q.scale(maxW / 2, maxW / 2); q.fill(path); }
@@ -5858,7 +5930,7 @@ let peeks = [];
 // Always n places, as [element, side, position from 0 to 1]; short pages reuse the header and headings
 function peekSpots(n) {
   const vis = sel => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length);
-  const [head] = vis('header'), [hero] = vis('#app > section.eff-only'), [h1] = vis('#app h1'), cards = vis('#app article, #app [data-open]'), [none] = vis('#app .border-dashed');
+  const [head] = vis('header'), [hero] = vis('#hero'), [h1] = vis('#app h1'), cards = vis('#app article, #app [data-open]'), [none] = vis('#app .border-dashed');
   const out = [];
   if (cards.length) out.push([cards[0], 'top', .72], [cards[cards.length - 1], 'bottom', .24]);
   if (none) out.push([none, 'top', .72], [none, 'bottom', .24]);
@@ -6983,7 +7055,7 @@ function weatherInner() {
     const about = `${wx.loc.name || 'Your location'}: ${words}, ${deg(w.now)}C now. High ${deg(w.hi)}, low ${deg(w.lo)}.`;
     return `<div class="flex flex-col items-center"><button data-wx="place" class="${btn} flex items-center gap-2.5" title="${esc(about)} Click to change the location." aria-label="${esc(about)} Change location">
         <span class="text-brand dark:text-brand-light">${wxIcons[ic].replace('w-6 h-6', 'w-8 h-8')}</span>
-        <span class="text-sm leading-tight tabular-nums text-left"><span class="block font-bold">H ${deg(w.hi)}</span><span class="block opacity-70">L ${deg(w.lo)}</span></span></button>
+        <span class="text-sm leading-tight tabular-nums text-left"><span class="block font-semibold">H ${deg(w.hi)}</span><span class="block opacity-70">L ${deg(w.lo)}</span></span></button>
       <a href="https://open-meteo.com/" target="_blank" rel="noopener" class="text-[10px] leading-none opacity-60 hover:underline mt-1.5">Open-Meteo</a></div>`;
   }
   if (wxBusy) return '<span class="text-sm opacity-60">Weather…</span>';
@@ -7063,25 +7135,27 @@ function heroHTML() {
     const k = dayKey(d), v = dayTotal(k), l = !v ? 0 : v < 10 ? 1 : v < 25 ? 2 : v < 50 ? 3 : 4;
     cells.push(`<i data-l="${l}" data-t="${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${v} card${v === 1 ? '' : 's'}"${k === dayKey() ? ' class="today"' : ''}></i>`);
   }
-  return `<section class="eff-only min-w-0 rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-5 sm:p-6 mb-8 grid gap-6 lg:grid-cols-[1fr_auto] items-center">
-    <div class="flex items-center gap-5 min-w-0">
-      <div class="relative w-24 h-24 shrink-0" role="img" aria-label="${today} of ${goal} cards reviewed today">
+  return `<section id="hero" class="eff-only min-w-0 rounded-xl bg-[#f5f9f8] dark:bg-[#141c1a] border border-black/[.06] dark:border-white/10 p-5 mb-8 grid gap-6 lg:grid-cols-[1fr_auto] xl:grid-cols-1 xl:gap-5 items-center">
+    <div class="grid grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-1 gap-x-5 items-start min-w-0">
+      <div class="relative w-24 h-24 sm:row-span-2 xl:row-span-1 xl:justify-self-center xl:w-28 xl:h-28 xl:mb-3" role="img" aria-label="${today} of ${goal} cards reviewed today">
         <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90"><circle cx="50" cy="50" r="${R}" fill="none" stroke-width="11" class="ring-track"/>
           <circle cx="50" cy="50" r="${R}" fill="none" stroke-width="11" stroke-linecap="round" class="ring-fill" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>
-        <div class="absolute inset-0 flex flex-col items-center justify-center leading-none"><span class="text-2xl font-bold tabular-nums">${today}</span><span class="text-xs opacity-60 mt-1">of ${goal}</span></div>
+        <div class="absolute inset-0 flex flex-col items-center justify-center leading-none"><span class="text-2xl font-semibold tabular-nums">${today}</span><span class="text-xs opacity-60 mt-1">of ${goal}</span></div>
       </div>
-      <div class="min-w-0">
-        <h2 class="text-2xl font-bold tracking-tight">Today’s progress</h2>
-        <p class="opacity-75 mt-1">${line} You’ve mastered ${mast} of ${total} cards${some ? ' in the decks you chose' : ''}.</p>
-        <p class="text-sm opacity-60 mt-1">Cards come back on a schedule: 1 day, then 3 days, then every 7 days after each right answer. A card counts as mastered once you’ve recalled it over several days.</p>
+      <div class="min-w-0 self-center sm:self-auto">
+        <h2 class="text-base font-semibold tracking-tight">Today’s progress</h2>
+        <p class="text-sm opacity-75 mt-1">${line} You’ve mastered ${mast} of ${total} cards${some ? ' in the decks you chose' : ''}.</p>
+      </div>
+      <div class="min-w-0 col-span-2 sm:col-span-1 mt-3 sm:mt-2">
+        <p class="text-xs leading-relaxed opacity-60">Cards come back on a schedule: 1 day, then 3 days, then every 7 days after each right answer. A card counts as mastered once you’ve recalled it over several days.</p>
         <div class="flex flex-wrap gap-2 mt-3">
-          ${due ? `<button data-due class="${btnPrimary} !py-2">${icon.play} Review ${due} card${due === 1 ? '' : 's'} due today</button>` : `<span class="self-center text-sm opacity-70 mr-1">Nothing due right now${some ? ' in the decks you chose' : ''}.</span>`}
-          <button data-effdecks class="${btnGhost} !py-2">${icon.edit} ${effDecksLabel()}</button>
-          <button data-goal class="${btnGhost} !py-2">Daily goal: ${goal}</button>
+          ${due ? `<button data-due class="${pill(btnPrimary)} xl:w-full justify-center xl:!px-2">${icon.play.replace('w-5 h-5', 'w-4 h-4')} Review ${due} card${due === 1 ? '' : 's'} due today</button>` : `<span class="self-center text-sm opacity-70 mr-1">Nothing due right now${some ? ' in the decks you chose' : ''}.</span>`}
+          <button data-effdecks class="${pill(btnGhost)}">${icon.edit.replace('w-5 h-5', 'w-4 h-4')} ${effDecksLabel()}</button>
+          <button data-goal class="${pill(btnGhost)}">Daily goal: ${goal}</button>
         </div>
       </div>
     </div>
-    <div class="overflow-x-auto min-w-0">
+    <div class="overflow-x-auto min-w-0 w-max max-w-full p-0.5">
       <div class="heat w-max" aria-label="Cards reviewed per day over the last 18 weeks">${cells.join('')}</div>
       <div class="flex justify-between gap-6 text-xs opacity-60 mt-2"><span>Last 18 weeks</span><span>${st ? `${st}-day streak` : 'Study today to start a streak'}</span></div>
     </div>
@@ -7092,9 +7166,9 @@ function masteryHTML(d) {
   const m = deckMastery(d), n = d.cards.length || 1;
   return `<div class="eff-only mt-4">
       <div class="mbar" role="img" aria-label="${m.mastered} mastered, ${m.learning} still learning, ${m.fresh} not studied yet">
-        <i style="width:${m.mastered / n * 100}%" class="bg-emerald-500"></i><i style="width:${m.learning / n * 100}%" class="bg-amber-400"></i></div>
+        <i style="width:${m.mastered / n * 100}%" class="bg-brand dark:bg-brand-light"></i><i style="width:${m.learning / n * 100}%" class="bg-amber-400"></i></div>
       <p class="flex flex-wrap gap-x-4 text-xs mt-2 opacity-75">
-        <span><span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1"></span>${m.mastered} mastered</span>
+        <span><span class="inline-block w-2 h-2 rounded-full bg-brand dark:bg-brand-light mr-1"></span>${m.mastered} mastered</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-amber-400 mr-1"></span>${m.learning} learning</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-black/20 dark:bg-white/25 mr-1"></span>${m.fresh} new</span>
         ${m.due && effDecks().includes(d) ? `<span class="font-semibold text-brand dark:text-brand-light">${m.due} due today</span>` : ''}</p>
@@ -7178,7 +7252,7 @@ function renderWrite() {
     const n = w.deck.cards.length;
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <h1 class="text-3xl font-bold tracking-tight break-words">Write: ${esc(w.deck.title)}</h1>
+      <h1 class="text-3xl font-semibold tracking-tight break-words">Write: ${esc(w.deck.title)}</h1>
       <p class="opacity-70 mt-2 mb-6">You’ll see a definition. Type the term from memory: recalling it yourself sticks far better than picking it from a list. Small typos are forgiven, anything in brackets is optional, and when a term lists alternatives with a slash (like “Uterine tube / Fallopian tube”) either one counts. Anything you miss comes back at the end of the round.</p>
       <p class="font-medium mb-2">How many cards?</p>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -7195,14 +7269,14 @@ function renderWrite() {
     const pct = Math.round(w.right / w.total * 100);
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8">
+      <div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-8">
         <p class="opacity-60">Round complete</p>
-        <p class="text-6xl font-bold my-2 text-brand dark:text-brand-light tabular-nums">${pct}%</p>
+        <p class="text-6xl font-semibold my-2 text-brand dark:text-brand-light tabular-nums">${pct}%</p>
         <p class="text-lg">${w.right} of ${w.total} right on the first try</p>
       </div>
-      ${w.missed.length ? `<h2 class="text-lg font-bold mt-6 mb-1">Cards to keep practising</h2>
+      ${w.missed.length ? `<h2 class="text-lg font-semibold mt-6 mb-1">Cards to keep practising</h2>
         ${w.starred.length ? `<p class="text-sm opacity-60 mb-2">Missed cards were starred.</p>` : ''}
-        <div class="space-y-2">${w.missed.map(x => `<div class="p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10"><p class="font-bold text-lg text-emerald-700 dark:text-emerald-400 break-words">${esc(x.answer)}</p><p class="opacity-80 break-words">${esc(x.prompt)}</p></div>`).join('')}</div>` : ''}
+        <div class="space-y-2">${w.missed.map(x => `<div class="p-3 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10"><p class="font-semibold text-lg text-emerald-700 dark:text-emerald-400 break-words">${esc(x.answer)}</p><p class="opacity-80 break-words">${esc(x.prompt)}</p></div>`).join('')}</div>` : ''}
       <div class="flex flex-wrap gap-3 mt-6">
         ${w.missed.length ? `<button id="wretry" class="${btnPrimary}">Write the missed cards again</button>` : ''}
         <button id="wnew" class="${w.missed.length ? btnGhost : btnPrimary}">New round</button>
@@ -7323,21 +7397,21 @@ function renderLightning() {
     const done = g.stage === 'done';
     $app.innerHTML = `<div class="max-w-2xl mx-auto">
       <div class="mb-4">${back}</div>
-      <div class="text-center rounded-2xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10 p-8 sm:p-10">
+      <div class="text-center rounded-2xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 p-8 sm:p-10">
         ${done ? `<p class="opacity-60">Time’s up</p>
-          <p class="text-6xl font-bold my-2 text-brand dark:text-brand-light tabular-nums">${g.score}</p>
+          <p class="text-6xl font-semibold my-2 text-brand dark:text-brand-light tabular-nums">${g.score}</p>
           <p class="text-lg font-medium">${g.newBest ? 'New best score!' : `Best score: ${best}`}</p>
           <p class="opacity-70 mt-1">${g.right} right, ${g.wrongs.length} wrong. Longest combo: ${g.maxCombo}.</p>`
-        : `<h1 class="text-3xl font-bold tracking-tight break-words">⚡ True or false</h1>
+        : `<h1 class="text-3xl font-semibold tracking-tight break-words">⚡ True or false</h1>
           <p class="opacity-75 mt-3 max-w-md mx-auto">Each card is shown with an answer. Is it the right one? Decide fast: you have 60 seconds. Each right answer adds 1.5 seconds, and right answers in a row build a combo worth up to 5× points. A wrong answer costs 3 seconds.</p>
           <p class="text-sm opacity-60 mt-3">${esc(g.deck.title)} · ${g.deck.cards.length} cards. ${best ? 'Best score ' + best : 'No best score yet'}. Keys: <kbd class="px-1.5 rounded border border-black/20 dark:border-white/20">←</kbd> false, <kbd class="px-1.5 rounded border border-black/20 dark:border-white/20">→</kbd> true.</p>`}
         <button id="lngo" class="${btnPrimary} mt-6 !px-8 !py-3 text-lg">${done ? 'Play again' : 'Start'}</button>
       </div>
       ${done && g.wrongs.length ? `<div class="flex flex-wrap items-end justify-between gap-3 mt-6 mb-2">
-          <div><h2 class="text-lg font-bold">Cards you got wrong</h2><p class="text-sm opacity-60">Tap the star on the ones you want to practise later.</p></div>
+          <div><h2 class="text-lg font-semibold">Cards you got wrong</h2><p class="text-sm opacity-60">Tap the star on the ones you want to practise later.</p></div>
           <button id="lnstarall" class="${btnGhost} !py-1.5">${icon.star} Star all</button></div>
-        <div class="space-y-2">${lnMissed().map((x, k) => `<div class="flex items-start gap-3 p-3 rounded-xl bg-white dark:bg-[#16211d] border border-black/10 dark:border-white/10">
-          <div class="flex-1 min-w-0"><p class="font-bold break-words">${esc(frontOf(x.c))}</p><p class="text-emerald-700 dark:text-emerald-400 break-words">${esc(backOf(x.c))}</p>${x.truth ? '' : `<p class="text-sm opacity-60 mt-1 break-words">Not: ${esc(x.shown)}</p>`}</div>
+        <div class="space-y-2">${lnMissed().map((x, k) => `<div class="flex items-start gap-3 p-3 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10">
+          <div class="flex-1 min-w-0"><p class="font-semibold break-words">${esc(frontOf(x.c))}</p><p class="text-emerald-700 dark:text-emerald-400 break-words">${esc(backOf(x.c))}</p>${x.truth ? '' : `<p class="text-sm opacity-60 mt-1 break-words">Not: ${esc(x.shown)}</p>`}</div>
           <button data-lnstar="${k}" class="p-2 rounded-full transition hover:scale-110"></button></div>`).join('')}</div>` : ''}
     </div>`;
     document.getElementById('lngo').onclick = lnPlay;
@@ -7357,21 +7431,21 @@ function renderLightning() {
   }
   $app.innerHTML = `<div class="max-w-2xl mx-auto">
     <div class="flex items-center justify-between gap-3 mb-3">${back}
-      <div class="text-right"><span id="lnscore" class="text-2xl font-bold tabular-nums">0</span><span class="text-sm opacity-60 ml-1">points</span></div></div>
+      <div class="text-right"><span id="lnscore" class="text-2xl font-semibold tabular-nums">0</span><span class="text-sm opacity-60 ml-1">points</span></div></div>
     <div class="relative h-2.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden"><div id="lnbar" class="absolute inset-y-0 left-0 rounded-full bg-brand dark:bg-brand-light"></div></div>
     <div class="flex justify-between text-sm mt-2"><span id="lntime" class="tabular-nums opacity-70"></span><span id="lncombo" class="font-semibold text-brand dark:text-brand-light"></span></div>
     <div class="relative">
       <div id="lncard" class="indexcard rounded-3xl border p-6 sm:p-8 mt-5 min-h-[18rem] flex flex-col">
         <p class="text-sm opacity-50">${sideName(first)}</p>
-        <p id="lnfront" class="text-2xl sm:text-3xl font-bold mt-3 break-words"></p>
+        <p id="lnfront" class="text-2xl sm:text-3xl font-semibold mt-3 break-words"></p>
         <p class="text-sm opacity-50 mt-auto pt-6">Is this the ${sideName(first === 'term' ? 'def' : 'term').toLowerCase()}?</p>
         <p id="lnback" class="text-lg sm:text-xl mt-1 break-words"></p>
       </div>
       <span id="lnfloat"></span>
     </div>
     <div class="grid grid-cols-2 gap-3 mt-5">
-      <button id="lnno" class="${btnGhost} justify-center !py-5 text-lg !border-red-500/40 hover:!bg-red-500/10"><span class="text-red-600 dark:text-red-400 font-bold">✕ False</span> <span class="hidden sm:inline text-sm opacity-50">←</span></button>
-      <button id="lnyes" class="${btnGhost} justify-center !py-5 text-lg !border-emerald-500/40 hover:!bg-emerald-500/10"><span class="text-emerald-600 dark:text-emerald-400 font-bold">✓ True</span> <span class="hidden sm:inline text-sm opacity-50">→</span></button>
+      <button id="lnno" class="${btnGhost} justify-center !py-5 text-lg !border-red-500/40 hover:!bg-red-500/10"><span class="text-red-600 dark:text-red-400 font-semibold">✕ False</span> <span class="hidden sm:inline text-sm opacity-50">←</span></button>
+      <button id="lnyes" class="${btnGhost} justify-center !py-5 text-lg !border-emerald-500/40 hover:!bg-emerald-500/10"><span class="text-emerald-600 dark:text-emerald-400 font-semibold">✓ True</span> <span class="hidden sm:inline text-sm opacity-50">→</span></button>
     </div></div>`;
   document.getElementById('lnno').onclick = () => lnAnswer(false);
   document.getElementById('lnyes').onclick = () => lnAnswer(true);
@@ -7414,10 +7488,10 @@ function lnAnswer(said) {
   if (ok) {
     g.combo++; g.right++; g.maxCombo = Math.max(g.maxCombo, g.combo);
     const pts = 10 * lnMult(); g.score += pts; g.endAt += LN_BONUS;
-    if (f) f.innerHTML = `<span class="floatup absolute left-1/2 top-2 whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400 pointer-events-none">+${pts}, +1.5 s</span>`;
+    if (f) f.innerHTML = `<span class="floatup absolute left-1/2 top-2 whitespace-nowrap font-semibold text-emerald-600 dark:text-emerald-400 pointer-events-none">+${pts}, +1.5 s</span>`;
   } else {
     g.combo = 0; g.endAt -= LN_PEN; g.wrongs.push(g.cur);
-    if (f) f.innerHTML = `<span class="floatup absolute left-1/2 top-2 font-bold text-red-600 dark:text-red-400 pointer-events-none">−3 s</span>`;
+    if (f) f.innerHTML = `<span class="floatup absolute left-1/2 top-2 font-semibold text-red-600 dark:text-red-400 pointer-events-none">−3 s</span>`;
     if (card && motionOK()) card.animate([{ transform: 'none' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(8px)' }, { transform: 'none' }], { duration: 260 });
   }
   lnRound(); lnPaint(true);
@@ -7463,11 +7537,11 @@ function openPalette() {
       { l: `Edit ${d.title}`, k: 'edit', run: () => { editingId = d.id; go('editor'); } }
     ])
   ];
-  const tag = { home: 'Go', new: 'Create', find: 'Search', due: 'Review', eff: 'Setting', theme: 'Theme', sync: 'Sync', backup: 'File', folder: 'Folder', study: 'Study', quiz: 'Quiz', write: 'Write', tf: 'Game', match: 'Match', edit: 'Edit' };
+  const tag = { home: 'Go', new: 'Create', find: 'Search', due: 'Review', eff: 'Setting', effdecks: 'Setting', theme: 'Theme', sync: 'Sync', backup: 'File', folder: 'Folder', study: 'Study', quiz: 'Quiz', write: 'Write', tf: 'Game', match: 'Match', edit: 'Edit' };
   const wrap = document.createElement('div');
   wrap.id = 'palette';
   wrap.className = 'fixed inset-0 z-[65] bg-black/50 flex items-start justify-center p-3 sm:p-4 pt-[10vh]';
-  wrap.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Jump to" class="w-full max-w-xl rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
+  wrap.innerHTML = `<div role="dialog" aria-modal="true" aria-label="Jump to" class="w-full max-w-xl rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden">
     <div class="flex items-center gap-3 px-4 border-b border-black/10 dark:border-white/10"><span class="opacity-50">${icon.search}</span>
       <input id="pal-q" class="flex-1 min-w-0 bg-transparent py-4 text-lg outline-none" placeholder="Type a deck or an action…" autocomplete="off" spellcheck="false" aria-label="Jump to"><span class="text-xs opacity-50">Esc</span></div>
     <div id="pal-list" role="listbox" class="max-h-[55vh] overflow-auto p-2"></div></div>`;
@@ -7517,7 +7591,7 @@ function paintMoreMenu() {
       <span class="mt-0.5 opacity-70">${ic}</span><span class="min-w-0"><span class="block font-medium">${label}</span>${sub ? `<span class="block text-xs opacity-60 mt-0.5">${sub}</span>` : ''}</span></button>`;
   m.innerHTML = `
     <button role="menuitemcheckbox" aria-checked="${effective}" data-mm="eff" class="w-full flex items-start gap-3 text-left px-3 py-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
-      <span class="flex-1"><span class="block font-semibold">Prioritize effectiveness <span class="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-[#14231e] align-middle">Beta</span></span>
+      <span class="flex-1"><span class="block font-semibold">Prioritize effectiveness <span class="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-[#0f1514] align-middle">Beta</span></span>
         <span class="block text-xs opacity-60 mt-1">${effective ? 'Showing' : 'Turn on to show'} your daily goal, streak, cards due today and mastery. Off shows just your cards and games.</span></span>
       <span class="relative shrink-0 mt-1 inline-block w-10 h-6 rounded-full transition-colors ${effective ? 'bg-brand' : 'bg-black/25 dark:bg-white/25'}"><span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" style="${effective ? 'transform:translateX(16px)' : ''}"></span></span>
     </button>
@@ -7537,7 +7611,7 @@ function paintMoreMenu() {
     ${decks.length ? item('export', icon.download, 'Export decks as text', 'One .txt file, one card per line.') : ''}
     <div class="h-px bg-black/10 dark:bg-white/10 my-2"></div>
     ${item('cmd', icon.search, 'Jump to a deck or action', `Shortcut: ${isMac ? '⌘ K' : 'Ctrl K'}`)}
-    ${item('keys', '<span class="inline-block w-5 text-center font-bold">?</span>', 'Keyboard shortcuts', 'Keys for studying a deck.')}
+    ${item('keys', '<span class="inline-block w-5 text-center font-semibold">?</span>', 'Keyboard shortcuts', 'Keys for studying a deck.')}
     <p class="px-3 pt-2 pb-1 text-xs opacity-60">Clearing your browser data deletes everything stored here. Back up or sync to keep your decks safe.</p>`;
 }
 function closeMoreMenu() {
@@ -7626,13 +7700,13 @@ function openShortcuts() {
     ...(canSpeak ? [['R', 'Read the side showing aloud (again to stop)'], ['A', 'Autoplay on / off']] : []),
     ['F', 'Star / unstar the card'], ['S', 'Shuffle'], ['Q', 'Quiz this deck'], ['W', 'Write'], ['M', 'Match game'], ['I', 'Show / hide images'], ['N', 'Notes'], ['G', 'Search Google'], ['T', 'Google Translate'],
     ['Esc', 'Back to decks'], ['?', 'Show this list'], ['/', 'Search cards (on the decks page)'], [isMac ? '⌘ K' : 'Ctrl K', 'Jump to a deck or action']];
-  const kbd = t => t.split(' / ').map(x => `<kbd class="inline-block min-w-[1.75rem] text-center px-1.5 py-0.5 rounded-md border border-black/20 dark:border-white/20 bg-white dark:bg-[#16211d] text-sm font-mono">${x}</kbd>`).join(' ');
+  const kbd = t => t.split(' / ').map(x => `<kbd class="inline-block min-w-[1.75rem] text-center px-1.5 py-0.5 rounded-md border border-black/20 dark:border-white/20 bg-white dark:bg-[#141c1a] text-sm font-mono">${x}</kbd>`).join(' ');
   const wrap = document.createElement('div');
   wrap.className = 'fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center sm:p-4';
   wrap.innerHTML = `
-    <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" class="w-full sm:max-w-md max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-[#f2f6f4] dark:bg-[#0d1512] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
+    <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" class="w-full sm:max-w-md max-h-[92vh] overflow-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#0b1110] border border-black/10 dark:border-white/10 p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-4 mb-3">
-        <p class="font-bold text-lg">Keyboard shortcuts</p>
+        <p class="font-semibold text-lg">Keyboard shortcuts</p>
         <button id="k-close" aria-label="Close" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition"><svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <dl class="divide-y divide-black/10 dark:divide-white/10">${keys.map(([k, d]) => `<div class="flex items-center justify-between gap-4 py-2"><dt>${kbd(k)}</dt><dd class="text-sm opacity-80 text-right">${d}</dd></div>`).join('')}</dl>
@@ -7649,6 +7723,7 @@ function openShortcuts() {
 /* Header controls */
 document.getElementById('home').onclick = () => { currentFolder = null; go('dashboard'); };
 document.getElementById('syncbtn').onclick = openSync;
+document.getElementById('searchbar').onclick = () => openSearch();
 document.getElementById('theme').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark');
   try { localStorage.setItem('deckly:theme', dark ? 'dark' : 'light'); } catch (e) {}
