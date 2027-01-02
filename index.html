@@ -154,6 +154,9 @@
   .dark #greeting { color: #e3f4f0; }
   .dark .sky { background: linear-gradient(165deg, #0b2f2d 0%, #124c47 55%, #2c5a50 100%); }
   .dark .sky svg { opacity: .12; }
+  #totop { position: fixed; z-index: 9; right: calc(1.25rem + env(safe-area-inset-right)); bottom: calc(1.25rem + env(safe-area-inset-bottom)); opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .2s, transform .2s, visibility .2s, background-color .15s, color .15s; }
+  #totop.show { opacity: 1; visibility: visible; transform: none; }
+  @media (prefers-reduced-motion: reduce) { #totop { transition: none; } }
   #searchbar { display: none; }
   @media (min-width: 768px) { body[data-view="dashboard"] #searchbar:not([hidden]) { display: flex; } }
   .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; }
@@ -262,6 +265,11 @@
 </header>
 
 <main id="app" class="max-w-4xl mx-auto px-4 py-8"></main>
+
+<!-- Deck page and Read aloud's deck picker: back to the top (shows once you've scrolled down) -->
+<button id="totop" aria-label="Go to top" title="Go to top" class="grid place-items-center w-11 h-11 rounded-full bg-white dark:bg-[#1b2624] border border-black/10 dark:border-white/15 text-brand dark:text-brand-light shadow-lg hover:bg-brand hover:text-white dark:hover:bg-brand dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+</button>
 
 <script>
 /* =====================================================================
@@ -1341,6 +1349,7 @@ function render() {
   document.getElementById('searchbar').hidden = !decks.length;
   seasonFx.sync();                                // falling snow, petals or leaves behind the deck page
   window.scrollTo(0, 0);
+  paintTop();
 }
 function go(v) { view = v; render(); }
 
@@ -7800,6 +7809,9 @@ function openShortcuts() {
 /* Header controls */
 document.getElementById('home').onclick = () => { currentFolder = null; go('dashboard'); };
 document.getElementById('syncbtn').onclick = openSync;
+const paintTop = () => document.getElementById('totop').classList.toggle('show', scrollY > 200 && (view === 'dashboard' || (view === 'listen' && lst && lst.stage !== 'play')));
+addEventListener('scroll', paintTop, { passive: true });
+document.getElementById('totop').onclick = e => { e.currentTarget.blur(); scrollTo({ top: 0, behavior: motionOK() ? 'smooth' : 'auto' }); };
 document.getElementById('searchbar').onclick = () => openSearch();
 document.getElementById('theme').onclick = () => {
   const dark = document.documentElement.classList.toggle('dark');
