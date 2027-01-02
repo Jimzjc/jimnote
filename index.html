@@ -91,11 +91,6 @@
   .lift { transform-origin: center; }
   .lift.lifting { animation: lift .6s cubic-bezier(.3,.7,.3,1); }
   @keyframes lift { 0% { transform: none; } 40% { transform: translateY(-8px) scale(1.03); } 100% { transform: none; } }
-  /* Self-grading: the card is tossed onto the "know it" or "still learning" pile */
-  @keyframes tossR { to { opacity: 0; transform: translate(140px, -20px) rotate(14deg); } }
-  @keyframes tossL { to { opacity: 0; transform: translate(-140px, -20px) rotate(-14deg); } }
-  .toss-r { animation: tossR .28s cubic-bezier(.5,0,.9,.4) forwards; }
-  .toss-l { animation: tossL .28s cubic-bezier(.5,0,.9,.4) forwards; }
   /* Write: the answer line looks like a ruled line of the card */
   .answer-line { background: transparent; border: 0; border-bottom: 2px solid var(--hline); border-radius: 0; font-size: 1.35rem; padding: .5rem .1rem; width: 100%; color: inherit; outline: none; transition: border-color .2s; }
   .answer-line:focus { border-bottom-color: #0f766e; }
@@ -125,7 +120,7 @@
   .dark .ring-track { stroke: rgb(255 255 255 / .1); }
   .ring-fill { stroke: #0f766e; transition: stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1); }
   .dark .ring-fill { stroke: #2dd4bf; }
-  /* "Prioritize effectiveness" off: hide streaks, goals, due cards, mastery and self-grading */
+  /* "Prioritize effectiveness" off: hide streaks, goals, due cards and mastery */
   .eff-off .eff-only { display: none !important; }
   /* ---------- Holiday easter eggs (the stage that opens inside the greeting panel) ---------- */
   .egg-hi { cursor: pointer; border-radius: .75rem; text-align: left; }
@@ -179,7 +174,7 @@
   @keyframes eggSoar { from { transform: scaleY(1.04); } to { transform: scaleY(.62); } }
   @media (prefers-reduced-motion: reduce) { .egg-card, .egg-nudge, .egg-sway, .egg-bob, .egg-flick, .egg-drift, .egg-flap, .egg-soar { animation: none; } .egg-peek svg { transition: none; } }
   @media (prefers-reduced-motion: reduce) { .egg { transition: none; } .egg-hi .egg-ico, .egg-tw { animation: none; } }
-  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .toss-r, .toss-l, .zap, .floatup { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .slide-next, .slide-prev, .star-pop svg, .mtile.shake, .mpen, .lift.lifting, .zap, .floatup { animation: none; } }
 </style>
 </head>
 <body class="font-sans bg-[#f2f6f4] text-[#14231e] dark:bg-[#0d1512] dark:text-[#e6f0ec] min-h-screen transition-colors">
@@ -2737,11 +2732,7 @@ function renderStudy() {
          </div>
         </div>
       </div>
-      <div class="eff-only flex justify-center gap-3 mt-7">
-        <button id="learning" class="${btnGhost} min-w-[9.5rem] justify-center"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Still learning <span class="hidden sm:inline text-xs opacity-50">1</span></button>
-        <button id="knowit" class="${btnGhost} min-w-[9.5rem] justify-center"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Know it <span class="hidden sm:inline text-xs opacity-50">2</span></button>
-      </div>
-      <p class="text-center text-sm opacity-50 mt-4">Click the card or press Space to flip. Use ← → to navigate<span class="eff-only">, 1 and 2 to grade yourself</span>.
+      <p class="text-center text-sm opacity-50 mt-7">Click the card or press Space to flip. Use ← → to navigate.
         <button id="keys" class="underline hover:opacity-100">Keyboard shortcuts (?)</button></p>
 
       ${canSpeak ? `<div class="flex items-center justify-center gap-4 mt-5 flex-wrap">
@@ -2827,33 +2818,6 @@ function renderStudy() {
   $('match').onclick = () => startMatch(studyDeck);
   $('write').onclick = () => startWrite(studyDeck);
   $('tf').onclick = () => startLightning(studyDeck);
-  /* Self-grading: "Know it" moves the card up a box, "Still learning" sends it back.
-     The card is tossed to that side, then the next one slides in. */
-  let sess = { know: 0, learn: 0 }, tossing = false, roundShown = false;
-  const gradeCard = right => {
-    if (tossing || shuffling) return;
-    const c = studyDeck.cards[idx];
-    grade(c, right, !card.dataset.logged); card.dataset.logged = '1';
-    right ? sess.know++ : sess.learn++;
-    if (idx >= total - 1) {
-      show();
-      if (!roundShown) {                         // summary once per round; grading the last card again just updates it
-        roundShown = true;
-        notify(`Round done: ${sess.know} known, ${sess.learn} still learning.` + (sess.learn ? ' Shuffle and go again, or try Write on this deck.' : ' Nice work.'));
-        celebrateOnce(studyDeck.id);             // confetti only the first time through this deck today
-        sess = { know: 0, learn: 0 };
-      }
-      return;
-    }
-    roundShown = false;
-    if (!motionOK()) return move(1);
-    tossing = true;
-    slide.classList.remove('slide-next', 'slide-prev', 'toss-r', 'toss-l'); void slide.offsetWidth;
-    slide.classList.add(right ? 'toss-r' : 'toss-l');
-    setTimeout(() => { if (!card.isConnected) return; slide.classList.remove('toss-r', 'toss-l'); tossing = false; move(1); }, 260);
-  };
-  $('knowit').onclick = () => gradeCard(true);
-  $('learning').onclick = () => gradeCard(false);
   if ($('notes')) $('notes').onclick = () => startNotes(decks.find(d => d.id === studyDeck.id));
   // Star: hollow = not starred, filled = starred. Starred-cards view keeps an unstarred card until you leave.
   // Each face has its own star (top-right), so the star turns over with the card
@@ -5191,7 +5155,7 @@ let goal = (() => { try { return +localStorage.getItem(GOALKEY) || 30; } catch (
 const deviceId = (() => { try { let d = localStorage.getItem(DEVKEY); if (!d) { d = uid(); localStorage.setItem(DEVKEY, d); } return d; } catch (e) { return 'this-device'; } })();
 
 /* "Prioritize effectiveness (Beta)" in the ⋯ menu: when on, the streak, daily
-   goal, due cards, mastery and self-grading are shown. When off, the site shows
+   goal, due cards and mastery are shown. When off, the site shows
    just the cards and games. Progress is still recorded quietly either way. */
 let effective = (() => { try { return localStorage.getItem(EFFKEY) !== '0'; } catch (e) { return true; } })();
 document.documentElement.classList.toggle('eff-off', !effective);
@@ -7554,7 +7518,7 @@ function paintMoreMenu() {
   m.innerHTML = `
     <button role="menuitemcheckbox" aria-checked="${effective}" data-mm="eff" class="w-full flex items-start gap-3 text-left px-3 py-3 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
       <span class="flex-1"><span class="block font-semibold">Prioritize effectiveness <span class="ml-1 px-1.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-400 text-[#14231e] align-middle">Beta</span></span>
-        <span class="block text-xs opacity-60 mt-1">${effective ? 'Showing' : 'Turn on to show'} your daily goal, streak, cards due today, mastery and the Know it / Still learning buttons. Off shows just your cards and games.</span></span>
+        <span class="block text-xs opacity-60 mt-1">${effective ? 'Showing' : 'Turn on to show'} your daily goal, streak, cards due today and mastery. Off shows just your cards and games.</span></span>
       <span class="relative shrink-0 mt-1 inline-block w-10 h-6 rounded-full transition-colors ${effective ? 'bg-brand' : 'bg-black/25 dark:bg-white/25'}"><span class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform" style="${effective ? 'transform:translateX(16px)' : ''}"></span></span>
     </button>
     ${effective ? item('goal', icon.flame.replace('w-4 h-4', 'w-5 h-5'), `Daily goal: ${goal} cards`, 'How many cards to review each day.') : ''}
@@ -7648,8 +7612,6 @@ document.addEventListener('keydown', e => {
   else if (k === 'q') click('quiz');
   else if (k === 'm') click('match');
   else if (k === 'w') click('write');
-  else if (k === '1' && effective) click('learning');
-  else if (k === '2' && effective) click('knowit');
   else if (k === 'i') click('imgtoggle');
   else if (k === 'n') click('notes');
   else if (k === 'g') click('google');
@@ -7662,7 +7624,6 @@ document.addEventListener('keydown', e => {
 function openShortcuts() {
   const keys = [['Space / Enter', 'Flip the card'], ['← →', 'Previous / next card'], ['Home / End', 'First / last card'],
     ...(canSpeak ? [['R', 'Read the side showing aloud (again to stop)'], ['A', 'Autoplay on / off']] : []),
-    ...(effective ? [['1 / 2', 'Still learning / Know it']] : []),
     ['F', 'Star / unstar the card'], ['S', 'Shuffle'], ['Q', 'Quiz this deck'], ['W', 'Write'], ['M', 'Match game'], ['I', 'Show / hide images'], ['N', 'Notes'], ['G', 'Search Google'], ['T', 'Google Translate'],
     ['Esc', 'Back to decks'], ['?', 'Show this list'], ['/', 'Search cards (on the decks page)'], [isMac ? '⌘ K' : 'Ctrl K', 'Jump to a deck or action']];
   const kbd = t => t.split(' / ').map(x => `<kbd class="inline-block min-w-[1.75rem] text-center px-1.5 py-0.5 rounded-md border border-black/20 dark:border-white/20 bg-white dark:bg-[#16211d] text-sm font-mono">${x}</kbd>`).join(' ');
