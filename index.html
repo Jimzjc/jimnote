@@ -106,6 +106,15 @@
   .dash { display: grid; grid-template-columns: minmax(0, 1fr); }
   .dash-side { display: none; }
   .deckgrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+  /* List view: one row per deck or folder. On a narrow screen the buttons go under the title. */
+  .decklist { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+  .deckrow { display: flex; flex-wrap: wrap; align-items: center; column-gap: .5rem; padding: .625rem .75rem .625rem 1.125rem; }
+  .deckrow > .rowtext { flex: 1 1 calc(100% - 4rem); min-width: 0; }
+  .deckrow > .rowmore { position: relative; }
+  .deckrow > .rowacts { order: 1; flex: 1 0 100%; display: flex; gap: .125rem; margin: .25rem 0 0 -.25rem; }
+  @media (min-width: 640px) { .deckrow > .rowtext { flex-basis: 0; } .deckrow > .rowacts { order: 0; flex: none; margin: 0; } }
+  #sort { appearance: none; -webkit-appearance: none; padding-right: 2.25rem; background-repeat: no-repeat; background-position: right .8rem center; background-size: .875rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808a87' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
   /* A deck's buttons: one row when they fit, otherwise Study on top and the other four side by side */
   .deckcard { container-type: inline-size; }
   .deckacts { display: flex; flex-wrap: wrap; gap: .375rem; }
@@ -308,6 +317,8 @@ function saveFolders() {
 let folders = loadFolders(); // each folder: {id, name, created}
 let currentFolder = null;    // folder id being viewed (null = top level)
 // The chosen sort order is remembered too ('modified' or 'az')
+// Deck page layout: 'grid' (cards) or 'list' (rows). Remembered on this device.
+let layout = (() => { try { return localStorage.getItem('deckly:layout') === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; } })();
 let sort = (() => { try { return localStorage.getItem('deckly:sort') || 'modified'; } catch (e) { return 'modified'; } })();
 let view = 'dashboard';     // 'dashboard' | 'editor' | 'study' | 'quiz' | 'listen' | 'notes' | 'match' | 'games' | 'write' | 'lightning'
 let editingId = null;       // deck being edited (null = new deck)
@@ -1642,6 +1653,29 @@ function deckCard(d) {
   </article>`;
 }
 
+// The same deck as one row of the list view. Notes, Edit and Delete are in its ⋯ menu.
+function deckRow(d) {
+  const ni = d.cards.filter(c => c.image).length, m = deckMastery(d), n = d.cards.length;
+  const [dot, state] = n && m.mastered === n ? ['bg-brand dark:bg-brand-light', 'All mastered'] : m.mastered + m.learning ? ['bg-amber-400', `${m.mastered} mastered, ${m.learning} learning, ${m.fresh} new`] : ['bg-black/20 dark:bg-white/25', 'Not studied yet'];
+  const base = 'inline-flex items-center justify-center rounded-full min-h-[2.75rem] sm:min-h-[2.25rem] text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ';
+  const act = (k, label) => `<button data-${k}="${d.id}" class="${base}px-3 text-black/70 dark:text-white/70 hover:bg-black/5 dark:hover:bg-white/10 hover:text-black dark:hover:text-white">${label}</button>`;
+  const item = (k, ic, label, extra = '') => `<button role="menuitem" data-${k}="${d.id}" class="w-full flex items-center gap-3 px-3 min-h-[2.75rem] sm:min-h-[2.25rem] rounded-lg text-sm text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ${extra || 'hover:bg-black/5 dark:hover:bg-white/10'}">${ic.replace('w-5 h-5', 'w-[18px] h-[18px]')} ${label}</button>`;
+  return `<article class="deckrow rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 hover:border-brand/50 dark:hover:border-brand-light/50 transition-colors">
+    <div class="rowtext">
+      <div class="flex items-center gap-2.5"><span role="img" aria-label="${state}" title="${state}" class="eff-only shrink-0 w-2 h-2 rounded-full ${dot}"></span><h3 class="min-w-0 leading-6 font-semibold tracking-tight truncate" title="${esc(d.title)}">${esc(d.title)}</h3></div>
+      <p class="text-[13px] leading-5"><span class="opacity-60">${n} card${n === 1 ? '' : 's'}${ni ? ` · ${ni} image${ni === 1 ? '' : 's'}` : ''}${d.modified ? ' · edited ' + fmtDate(d.modified) : ''}</span>${m.due && effDecks().includes(d) ? `<span class="eff-only font-medium text-brand dark:text-brand-light"> · ${m.due} due today</span>` : ''}</p>
+    </div>
+    <div class="rowacts"><button data-study="${d.id}" class="${base}px-4 mr-1 bg-brand/10 dark:bg-brand-light/15 text-brand dark:text-brand-light hover:bg-brand hover:text-white dark:hover:bg-brand-light/25">Study</button>${act('quiz', 'Quiz')}${act('write', 'Write')}${act('match', 'Match')}</div>
+    <div class="rowmore"><button data-rowmenu aria-haspopup="menu" aria-expanded="false" aria-label="More for ${esc(d.title)}" title="Notes, edit, delete" class="${base}w-11 sm:w-9 text-black/60 dark:text-white/60 hover:bg-black/5 dark:hover:bg-white/10"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+      <div role="menu" class="rowmenu hidden absolute right-0 z-20 w-44 p-1.5 rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/15 shadow-xl">${item('notes', icon.notes, `Notes${d.notes && d.notes.length ? ` (${d.notes.length})` : ''}`)}${item('edit', icon.edit, 'Edit deck')}${item('del', icon.trash, 'Delete deck', 'hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400')}</div></div>
+  </article>`;
+}
+function closeRowMenus(focus) {
+  document.querySelectorAll('.rowmenu:not(.hidden)').forEach(m => { m.classList.add('hidden'); const b = m.previousElementSibling; b.setAttribute('aria-expanded', 'false'); if (focus) b.focus(); });
+}
+document.addEventListener('click', () => closeRowMenus());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeRowMenus(true); });
+
 function folderCard(f) {
   const n = decks.filter(d => d.folderId === f.id).length;
   return `<div data-open="${f.id}" tabindex="0" role="link" class="min-w-0 cursor-pointer rounded-xl bg-white dark:bg-[#141c1a] border border-black/10 dark:border-white/10 pl-4 pr-2 py-3 flex items-center gap-3 hover:border-brand/50 dark:hover:border-brand-light/50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
@@ -1703,14 +1737,16 @@ function renderDashboard() {
             <option value="modified" ${sort === 'modified' ? 'selected' : ''}>Date modified</option>
             <option value="az" ${sort === 'az' ? 'selected' : ''}>A to Z</option>
           </select>
-          <button data-new class="${pill(btnPrimary)}">${icon.plus} Create new deck</button>
+          <div role="group" aria-label="Layout" class="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-black/15 dark:border-white/15">${[['grid', 'Grid view', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'], ['list', 'List view', '<path d="M9.5 6H20M9.5 12H20M9.5 18H20M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>']].map(([v, l, svg]) => `<button data-layout="${v}" aria-pressed="${layout === v}" aria-label="${l}" title="${l}" class="grid place-items-center w-11 h-10 sm:w-10 sm:h-8 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light ${layout === v ? 'bg-brand/10 dark:bg-brand-light/15 text-brand dark:text-brand-light' : 'opacity-60 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10'}"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">${svg}</svg></button>`).join('')}</div>
+          <button data-new class="${pill(btnPrimary)} max-lg:hidden">${icon.plus} Create new deck</button>
         </div>
       </div>
-      ${!folder || practice.length ? `<div class="lg:hidden flex flex-wrap gap-2 mb-6">
-        ${folder ? '' : `<button data-newfolder class="${pill(btnGhost)}">${icon.folder.replace('w-6 h-6', 'w-5 h-5')} New folder</button>`}${practice.map(pillBtn).join('')}</div>` : ''}
+      <div class="lg:hidden flex flex-wrap gap-2 mb-6">
+        <button data-new class="${pill(btnPrimary)}">${icon.plus} Create new deck</button>
+        ${folder ? '' : `<button data-newfolder class="${pill(btnGhost)}">${icon.folder.replace('w-6 h-6', 'w-5 h-5')} New folder</button>`}${practice.map(pillBtn).join('')}</div>
       <input type="file" id="restorefile" accept=".json,application/json" class="hidden">
-      ${folderList.length ? `<div class="deckgrid !gap-3 mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
-      ${deckList.length ? `<div class="deckgrid">${deckList.map(deckCard).join('')}</div>` : ''}
+      ${folderList.length ? `<div class="${layout === 'list' ? 'decklist' : 'deckgrid !gap-3'} mb-6">${folderList.map(folderCard).join('')}</div>` : ''}
+      ${deckList.length ? `<div class="${layout === 'list' ? 'decklist' : 'deckgrid'}">${deckList.map(layout === 'list' ? deckRow : deckCard).join('')}</div>` : ''}
       ${empty ? `<div class="text-center px-4 py-20 rounded-xl border-2 border-dashed border-black/15 dark:border-white/15">
         <p class="text-lg font-medium">${folder ? 'This folder is empty' : 'No decks yet'}</p>
         <p class="opacity-60 mt-1">${folder ? 'Create a deck here, or move an existing one in when you edit it.' : 'Create your first deck or folder to get started.'}</p>${folder ? '' : `<p class="text-sm opacity-60 mt-4">Cleared your browser data? <button data-restore class="underline hover:text-brand dark:hover:text-brand-light">Restore from a backup file</button></p>`}</div>` : ''}
@@ -1728,6 +1764,22 @@ function renderDashboard() {
     try { localStorage.setItem('deckly:sort', sort); } catch (err) {}
     render();
   };
+  q('[data-layout]').forEach(b => b.onclick = () => {
+    if (layout === b.dataset.layout) return;
+    layout = b.dataset.layout;
+    try { localStorage.setItem('deckly:layout', layout); } catch (err) {}
+    const y = scrollY; render(); scrollTo(0, y);      // stay where you were
+    $app.querySelector(`[data-layout="${layout}"]`).focus({ preventScroll: true });
+  });
+  q('[data-rowmenu]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const m = b.nextElementSibling, open = m.classList.contains('hidden');
+    closeRowMenus(); closeMoreMenu();
+    if (!open) return;
+    m.classList.remove('hidden', 'bottom-full', 'top-full', 'mb-1', 'mt-1'); b.setAttribute('aria-expanded', 'true');
+    m.classList.add(...(b.getBoundingClientRect().bottom + m.offsetHeight + 12 > innerHeight ? ['bottom-full', 'mb-1'] : ['top-full', 'mt-1']));
+    m.querySelector('button').focus({ preventScroll: true });
+  });
   q('[data-newfolder]').forEach(b => b.onclick = async () => {
     const name = ((await askText('New folder', '', 'Create', 'Folder name')) || '').trim();
     if (!name) return;
