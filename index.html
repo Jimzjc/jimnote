@@ -2819,11 +2819,14 @@ let autoStar = (() => { try { return localStorage.getItem('deckly:autostar') ===
 /* ---------- Study mode ---------- */
 // Whether card pictures are shown while studying (remembered)
 let studyImg = (() => { try { return localStorage.getItem('deckly:studyimg') !== '0'; } catch (e) { return true; } })();
+// Listen, search and translate are folded away under the card until you open them
+let toolsOpen = false;
 function renderStudy() {
   const total = studyDeck.cards.length;
   const hasImg = studyDeck.cards.some(c => c.image);
   const cimg = `<img data-cimg alt="Card image" draggable="false" class="hidden shrink min-h-0 max-w-full max-h-[55%] object-contain rounded-xl mb-3 pointer-events-none">
     <span data-cmiss class="hidden text-xs opacity-60 mb-3 px-3 py-2 rounded-lg border border-dashed border-current">Picture not on this device yet. ${getSync() ? 'It will appear after Sync finishes.' : 'Turn on Sync (cloud button) or Restore a backup.'}</span>`;
+  const toolBtn = 'inline-flex items-center gap-2 px-5 min-h-[2.75rem] rounded-full font-medium bg-brand/10 dark:bg-brand-light/15 text-brand dark:text-brand-light hover:bg-brand/20 dark:hover:bg-brand-light/25 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light';
   const tab = 'inline-flex items-center px-4 min-h-[2.5rem] sm:min-h-[2.25rem] rounded-full text-sm font-medium';
   $app.innerHTML = `
     <div class="max-w-[52rem] mx-auto">
@@ -2871,18 +2874,24 @@ function renderStudy() {
       <p class="text-center text-sm opacity-60 mt-4">Click the card or press Space to flip. Use ← → to navigate.
         <button id="keys" class="underline hover:opacity-100">Keyboard shortcuts (?)</button></p>
 
-      <div class="mt-8 pt-6 border-t border-black/10 dark:border-white/10 flex items-center justify-center gap-x-6 gap-y-4 flex-wrap text-sm">
+      <div class="mt-8 pt-5 border-t border-black/10 dark:border-white/10 flex items-center justify-center gap-x-6 gap-y-3 flex-wrap text-sm">
         <div class="flex items-center gap-2"><span class="opacity-60">Show first</span>${firstToggle()}</div>
-        ${canSpeak ? `<div class="flex items-center gap-2"><button id="listen" aria-label="Read aloud" class="${btnGhost} !py-2">${icon.speaker} Listen</button>
-        <button id="autoplay" type="button" role="switch" aria-checked="${autoplay}" class="inline-flex items-center gap-2 font-medium rounded-lg px-2 py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
-          <span id="auto-track" class="relative inline-block w-10 h-6 rounded-full transition-colors"><span id="auto-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span></span>
-          Autoplay
-        </button></div>
-        <div class="flex items-center gap-2 min-w-0">${voiceMenuHTML()}</div>` : ''}
+        <button id="tools" aria-expanded="${toolsOpen}" aria-controls="toolbox" class="inline-flex items-center gap-2 min-h-[2.75rem] px-3 rounded-lg font-medium hover:bg-black/5 dark:hover:bg-white/10 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">${canSpeak ? icon.speaker + ' Listen, search and translate' : icon.search + ' Search and translate'}
+          <svg class="chev w-4 h-4 transition-transform ${toolsOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
-      <div class="flex justify-center gap-2 sm:gap-3 mt-4 flex-wrap text-sm">
-        <button id="google" class="${btnGhost} !py-2">${icon.search} Search Google</button>
-        <button id="gtranslate" class="${btnGhost} !py-2" title="Open this side of the card in Google Translate">${icon.translate} Google Translate</button>
+      <div id="toolbox" class="${toolsOpen ? '' : 'hidden'} mt-3 text-sm space-y-3">
+        ${canSpeak ? `<div class="flex items-center justify-center gap-4 flex-wrap">
+          <button id="listen" aria-label="Read aloud" class="${toolBtn}">${icon.speaker} Listen</button>
+          <button id="autoplay" type="button" role="switch" aria-checked="${autoplay}" class="inline-flex items-center gap-2 font-medium rounded-lg px-2 min-h-[2.75rem] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
+            <span id="auto-track" class="relative inline-block w-10 h-6 rounded-full transition-colors"><span id="auto-knob" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform"></span></span>
+            Autoplay
+          </button>
+        </div>
+        <div class="flex items-center justify-center gap-2 flex-wrap">${voiceMenuHTML()}</div>` : ''}
+        <div class="flex justify-center gap-2 flex-wrap">
+          <button id="google" class="${toolBtn}">${icon.search} Search Google</button>
+          <button id="gtranslate" class="${toolBtn}" title="Open this side of the card in Google Translate">${icon.translate} Google Translate</button>
+        </div>
       </div>
     </div>`;
 
@@ -2948,6 +2957,13 @@ function renderStudy() {
   $('flipbtn').onclick = () => card.click();
   $('back').onclick = () => go('dashboard');
   $('keys').onclick = openShortcuts;
+  $('tools').onclick = () => {
+    toolsOpen = !toolsOpen;
+    $('toolbox').classList.toggle('hidden', !toolsOpen);
+    $('tools').setAttribute('aria-expanded', String(toolsOpen));
+    $('tools').querySelector('.chev').classList.toggle('rotate-180', toolsOpen);
+    if (toolsOpen) $('toolbox').scrollIntoView({ block: 'nearest', behavior: motionOK() ? 'smooth' : 'auto' });
+  };
   $('quiz').onclick = () => startQuiz(studyDeck);
   $('match').onclick = () => startMatch(studyDeck);
   $('write').onclick = () => startWrite(studyDeck);
