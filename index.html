@@ -266,7 +266,7 @@
 
 <main id="app" class="max-w-4xl mx-auto px-4 py-8"></main>
 
-<!-- Deck page and Read aloud's deck picker: back to the top (shows once you've scrolled down) -->
+<!-- Deck page and the deck pickers: back to the top (shows once you've scrolled down) -->
 <button id="totop" aria-label="Go to top" title="Go to top" class="grid place-items-center w-11 h-11 rounded-full bg-white dark:bg-[#1b2624] border border-black/10 dark:border-white/15 text-brand dark:text-brand-light shadow-lg hover:bg-brand hover:text-white dark:hover:bg-brand dark:hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-light">
   <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
 </button>
@@ -1349,7 +1349,6 @@ function render() {
   document.getElementById('searchbar').hidden = !decks.length;
   seasonFx.sync();                                // falling snow, petals or leaves behind the deck page
   window.scrollTo(0, 0);
-  paintTop();
 }
 function go(v) { view = v; render(); }
 
@@ -7809,7 +7808,10 @@ function openShortcuts() {
 /* Header controls */
 document.getElementById('home').onclick = () => { currentFolder = null; go('dashboard'); };
 document.getElementById('syncbtn').onclick = openSync;
-const paintTop = () => document.getElementById('totop').classList.toggle('show', scrollY > 200 && (view === 'dashboard' || (view === 'listen' && lst && lst.stage !== 'play')));
+// The pages with long lists: your decks, and the pages where you pick decks for Read aloud, Mixed quiz and Games
+const longPage = () => view === 'dashboard' || (view === 'listen' && lst && lst.stage !== 'play') || (view === 'quiz' && quiz && quiz.stage === 'pick') || (view === 'games' && (!ms || ms.stage === 'pick'));
+const paintTop = () => document.getElementById('totop').classList.toggle('show', scrollY > 200 && longPage());
+new MutationObserver(paintTop).observe($app, { childList: true });      // the page changed, for example a game started
 addEventListener('scroll', paintTop, { passive: true });
 document.getElementById('totop').onclick = e => { e.currentTarget.blur(); scrollTo({ top: 0, behavior: motionOK() ? 'smooth' : 'auto' }); };
 document.getElementById('searchbar').onclick = () => openSearch();
